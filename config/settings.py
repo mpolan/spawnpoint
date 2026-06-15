@@ -26,7 +26,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes", "y")
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost;127.0.0.1").split(";")
-
+CSRF_TRUSTED_ORIGINS = os.getenv("CSRF_TRUSTED_ORIGINS", "").split(";")
 
 # Application definition
 
@@ -138,6 +138,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.User'
 
 INTERNAL_IPS = ['127.0.0.1']
+
 #* ============================ DEBUG = TRUE ============================
 if DEBUG:
     INSTALLED_APPS += ['debug_toolbar']

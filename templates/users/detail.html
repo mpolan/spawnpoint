@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}Moje konto{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+
+            <div class="card shadow-sm">
+                <div class="card-body">
+
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        {% if profile_user.avatar %}
+                            <img src="{{ profile_user.avatar.url }}"
+                                 alt="Avatar użytkownika"
+                                 class="rounded-circle"
+                                 style="width: 80px; height: 80px; object-fit: cover;">
+                        {% else %}
+                            <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center"
+                                 style="width: 80px; height: 80px;">
+                                {{ profile_user.username|first|upper }}
+                            </div>
+                        {% endif %}
+
+                        <div>
+                            <h1 class="h4 mb-1">{{ profile_user.username }}</h1>
+
+                            {% if profile_user.first_name or profile_user.last_name %}
+                                <p class="text-muted mb-0">
+                                    {{ profile_user.first_name }} {{ profile_user.last_name }}
+                                </p>
+                            {% else %}
+                                <p class="text-muted mb-0">Profil użytkownika</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="mb-3">
+                        <strong>Email:</strong>
+                        <span>{{ profile_user.email|default:"Brak adresu email" }}</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Imię:</strong>
+                        <span>{{ profile_user.first_name|default:"Nie podano" }}</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Nazwisko:</strong>
+                        <span>{{ profile_user.last_name|default:"Nie podano" }}</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Bio:</strong>
+                        {% if profile_user.bio %}
+                            <p class="mt-1 mb-0">{{ profile_user.bio }}</p>
+                        {% else %}
+                            <p class="text-muted mt-1 mb-0">Użytkownik nie dodał jeszcze opisu.</p>
+                        {% endif %}
+                    </div>
+
+                    <hr>
+
+                    <div class="mb-3">
+                        <strong>Data dołączenia:</strong>
+                        <span>{{ profile_user.date_joined|date:"d.m.Y H:i" }}</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Ostatnie logowanie:</strong>
+                        {% if profile_user.last_login %}
+                            <span>{{ profile_user.last_login|date:"d.m.Y H:i" }}</span>
+                        {% else %}
+                            <span>Brak danych</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-0">
+                        <strong>Status konta:</strong>
+
+                        {% if profile_user.is_active %}
+                            <span class="badge text-bg-success">Aktywne</span>
+                        {% else %}
+                            <span class="badge text-bg-danger">Nieaktywne</span>
+                        {% endif %}
+
+                        {% if profile_user.is_staff %}
+                            <span class="badge text-bg-warning">Staff</span>
+                        {% endif %}
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

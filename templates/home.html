@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Strona główna{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="p-5 mb-4 bg-white rounded-3 shadow-sm">
+        <div class="container-fluid py-4">
+            <h1 class="display-5 fw-bold">SpawnPoint</h1>
+            <p class="col-md-8 fs-5 text-muted">
+                Aplikacja internetowa od gracza dla graczy.
+            </p>
+
+            <div class="mt-4">
+                <a href="{% url 'games:list' %}" class="btn btn-primary btn-lg">
+                    Zobacz gry
+                </a>
+
+                {% if user.is_authenticated %}
+                    <a href="{% url 'accounts:detail' user.pk %}" class="btn btn-outline-secondary btn-lg">
+                        Moje konto
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">Gry</h5>
+                    <p class="card-text text-muted">
+                        Lista gier, gatunki, platformy oraz podstawowe informacje o tytułach.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">Wydarzenia</h5>
+                    <p class="card-text text-muted">
+                        Miejsce pod kalendarz wydarzeń, zapisy oraz limity uczestników.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">Społeczność</h5>
+                    <p class="card-text text-muted">
+                        Profile użytkowników, osiągnięcia, komentarze i aktywność graczy.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

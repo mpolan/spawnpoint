@@ -1,3 +1,60 @@
 from django.db import models
+from django.core.validators import MinValueValidator, MaxValueValidator
+from apps.accounts.models import User
 
-# Create your models here.
+class Platform(models.Model):
+    name = models.CharField(max_length=50)
+    slug = models.SlugField(unique=True)
+    
+    def __str__(self):
+            return self.name
+    class Meta:
+        verbose_name_plural = "Plaforms"
+
+class Genre(models.Model):
+    name = models.CharField(max_length=50)
+    slug = models.SlugField(unique=True)
+    
+    def __str__(self):
+            return self.name
+    
+    class Meta:
+        verbose_name_plural = "Genres"
+
+class Game(models.Model):
+    title = models.CharField(max_length=200)
+    slug = models.SlugField(unique=True)
+    description = models.TextField(blank=True)
+    release_date = models.DateField(blank=True, null=True)
+    cover_image = models.ImageField(upload_to='games/covers/', blank=True, null=True)
+    platforms = models.ManyToManyField(Platform, related_name='games')
+    genres = models.ManyToManyField(Genre, related_name='games')
+    developer = models.CharField(max_length=120)
+    publisher = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def average_rating(self):
+        ratings = self.reviews.values_list('rating', flat=True)
+        return round(sum(ratings) / len(ratings), 1) if ratings else None
+    
+    def __str__(self):
+        return self.title
+    
+    class Meta:
+        ordering = ['-created_at']
+    
+class Review(models.Model):
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name='reviews')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews')
+    rating = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    body = models.TextField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+         return f'{self.user.username} - {self.game.title} ({self.rating} / 5)'
+    
+    class Meta:
+        unique_together = ['game', 'user'] #? jedna recenzja gry per user
+        ordering = ['-created_at']
+         

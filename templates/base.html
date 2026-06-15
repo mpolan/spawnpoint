@@ -1,0 +1,45 @@
+<!-- templates/base.html -->
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SpawnPoint{% endblock %}</title>
+</head>
+<body>
+
+<nav>
+    <a href="/">SpawnPoint</a>
+    <div>
+        <a href="{% url "games:list" %}">Gry</a>
+        <i><a href="{% url "accounts:list" %}">Użytkownicy</a></i>
+        <a href="#">Wydarzenia</a>
+        <a href="#">Aktualności</a>
+    </div>
+    <div>
+        {% if user.is_authenticated %}
+            <span>{{ user.username }}</span>
+            <a href="#">Wyloguj</a>
+        {% else %}
+            <a href="#">Zaloguj</a>
+            <a href="#">Rejestracja</a>
+        {% endif %}
+    </div>
+</nav>
+
+{% if messages %}
+    {% for message in messages %}
+        <div>{{ message }}</div>
+    {% endfor %}
+{% endif %}
+
+<main>
+    {% block content %}{% endblock %}
+</main>
+
+<footer>
+    <p>SpawnPoint &copy; 2026</p>
+</footer>
+
+</body>
+</html>

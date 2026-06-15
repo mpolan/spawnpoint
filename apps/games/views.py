@@ -1,3 +1,10 @@
 from django.shortcuts import render
+from django.views.generic import ListView
 
-# Create your views here.
+from .models import Game
+
+
+class GameListView(ListView):
+    model = Game
+    template_name='games/list.html'
+    context_object_name='games'

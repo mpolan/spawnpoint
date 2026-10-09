@@ -19,12 +19,12 @@
                         {% else %}
                             <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center"
                                  style="width: 80px; height: 80px;">
-                                {{ profile_user.username|first|upper }}
+                                {{ profile_user.display_name|first|upper }}
                             </div>
                         {% endif %}
 
                         <div>
-                            <h1 class="h4 mb-1">{{ profile_user.username }}</h1>
+                            <h1 class="h4 mb-1">{{ profile_user.display_name }}</h1>
 
                             {% if profile_user.first_name or profile_user.last_name %}
                                 <p class="text-muted mb-0">
@@ -91,9 +91,14 @@
                             <span class="badge text-bg-warning">Staff</span>
                         {% endif %}
                     </div>
+                    <div class="mb-4">
+                        <strong>Widoczność:</strong>
+                        <span>{{ profile_user.get_profile_visibility_display }}</span>
+                    </div>
 
                 </div>
             </div>
+            <a href="{% url "accounts:edit" %}">Edycja</a>    
 
         </div>
     </div>

@@ -18,6 +18,10 @@ class User(AbstractUser):
         default=ProfileVisibility.PUBLIC
     )
 
+    def get_display_name(self):
+        if self.display_name == "":
+            return self.username
+        return self.display_name
     
     def __str__(self):
         return self.username

@@ -93,7 +93,7 @@
 
                     {% if user.is_authenticated %}
                         <span class="navbar-text text-white-50 me-2">
-                            {{ user.display_name }}
+                            {{ user.get_display_name }}
                         </span>
 
                         <a class="btn btn-outline-light btn-sm"

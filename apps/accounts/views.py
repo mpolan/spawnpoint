@@ -1,3 +1,4 @@
+from typing import Any
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -16,7 +17,15 @@ class UserDetailView(DetailView):
     template_name='users/detail.html'
     context_object_name='profile_user'
 
-class MyProfileView(LoginRequiredMixin, DetailView):
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        viewer = self.request.user
+        context["can_view_full_profile"] = self.object.can_view_profile(viewer)
+        context['is_owner'] = viewer.is_authenticated and viewer.pk == self.object.pk
+        return context
+    
+
+class MyProfileView(LoginRequiredMixin, UserDetailView):
     template_name = 'users/detail.html'
     context_object_name='profile_user'
 

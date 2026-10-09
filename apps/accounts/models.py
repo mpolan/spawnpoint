@@ -1,5 +1,5 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, AnonymousUser
 from django.utils.translation import gettext_lazy as _
 
 class User(AbstractUser):
@@ -22,6 +22,13 @@ class User(AbstractUser):
         if self.display_name == "":
             return self.username
         return self.display_name
+
+
+    def can_view_profile(self, viewer) -> bool:
+        if viewer.is_authenticated and viewer.pk == self.pk:
+            return True
+        return self.profile_visibility == self.ProfileVisibility.PUBLIC
+
     
     def __str__(self):
         return self.username

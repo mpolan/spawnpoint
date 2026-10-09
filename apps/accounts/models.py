@@ -1,6 +1,8 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser, AnonymousUser
+from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext_lazy as _
+from django.db.models import CheckConstraint, UniqueConstraint, Q, F
+from django.db.models.functions import Greatest, Least
 
 class User(AbstractUser):
     display_name = models.CharField(max_length=60, default="", blank=True, null=False)
@@ -8,9 +10,9 @@ class User(AbstractUser):
     bio = models.TextField(max_length=500, blank=True)
 
     class ProfileVisibility(models.TextChoices):
-        PUBLIC = "PB", _("Public")
-        PRIVATE = "PR", _("Private")
-        FRIENDS = "FR", _("Friends")
+        PUBLIC = "PB", _("Publiczny")
+        PRIVATE = "PR", _("Prywatny")
+        FRIENDS = "FR", _("Tylko znajomi")
 
     profile_visibility = models.CharField(
         choices=ProfileVisibility.choices, 
@@ -33,3 +35,31 @@ class User(AbstractUser):
     def __str__(self):
         return self.username
 
+class FriendRequest(models.Model):
+    class InvitationStatus(models.TextChoices):
+        PENDING = "PN", _("Wysłano")
+        ACCEPTED = "AC", _("Zaakceptowano")
+        DECLINED = "DC", _("Odrzucono")
+
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_friend_requests")
+    receiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_friend_requests")
+    status = models.CharField(choices=InvitationStatus.choices, max_length=2, default=InvitationStatus.PENDING)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.sender} -> {self.receiver}"
+
+    class Meta:
+        constraints = [
+            CheckConstraint(
+                condition=~Q(sender=F("receiver")),
+                name='sender_is_not_receiver'
+            ),
+            UniqueConstraint(
+                Greatest("sender", "receiver"),
+                Least("sender", "receiver"),
+                name="unique_friend_request_pair"
+            )
+        ]

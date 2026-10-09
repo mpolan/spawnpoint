@@ -1,10 +1,10 @@
-from django.views.generic import ListView, DetailView, CreateView
+from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.urls import reverse_lazy
 
 from .models import User
-from .forms import RegisterForm
+from .forms import RegisterForm, ProfileEditForm
 
 class UserListView(ListView):
     model = User
@@ -28,3 +28,11 @@ class RegisterView(SuccessMessageMixin, CreateView):
     template_name = "registration/register.html"
     success_url = reverse_lazy('accounts:login')
     success_message = "Konto zostało pomyślnie utworzone"
+
+class ProfileEditView(LoginRequiredMixin, UpdateView):
+    form_class = ProfileEditForm
+    template_name = 'users/edit.html'
+    success_url = reverse_lazy("accounts:me")
+
+    def get_object(self):
+        return self.request.user

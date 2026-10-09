@@ -1,9 +1,13 @@
-from django.urls import path
+from django.urls import path, include
 from . import views
 
 app_name = 'accounts'
 
 urlpatterns = [
-    path('', views.UserListView.as_view(), name='list'),
-    path('<int:pk>/', views.UserDetailView.as_view(), name='detail')
+    path('', include("django.contrib.auth.urls")),
+    path('list/', views.UserListView.as_view(), name='list'),
+    path('<int:pk>/', views.UserDetailView.as_view(), name='detail'),
+
+    # path('login/', views.UserListView.as_view(), name='login'),
+    path('register/', views.RegisterView.as_view(), name='register'),
 ]

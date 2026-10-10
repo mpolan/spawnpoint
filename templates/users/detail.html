@@ -56,6 +56,15 @@
                                 Edytuj profil
                             </a>
                         {% endif %}
+                        {% if not is_owner %}
+                        <form method="post"
+                            action="{% url 'accounts:send_friend_request' profile_user.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-primary">
+                                Dodaj do znajomych
+                            </button>
+                        </form>
+                        {% endif %}
 
                     </div>
 

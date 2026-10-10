@@ -9,6 +9,7 @@ urlpatterns = [
     path('me/', views.MyProfileView.as_view(), name='me'),
     path('me/edit/', views.ProfileEditView.as_view(), name='edit'),
     path('<int:pk>/', views.UserDetailView.as_view(), name='detail'),
+    path('<int:user_id>/invite/', views.SendFriendRequestView.as_view(), name='send_friend_request'),
 
     # path('login/', views.UserListView.as_view(), name='login'),
     path('register/', views.RegisterView.as_view(), name='register'),

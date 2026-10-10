@@ -1,9 +1,13 @@
 from typing import Any
+from django.urls import reverse_lazy
+from django.shortcuts import redirect
+from django.views import View
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.urls import reverse_lazy
+from django.contrib.auth.decorators import login_required
 
+from .services import send_friend_request
 from .models import User
 from .forms import RegisterForm, ProfileEditForm
 
@@ -45,3 +49,9 @@ class ProfileEditView(LoginRequiredMixin, UpdateView):
 
     def get_object(self):
         return self.request.user
+
+
+class SendFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, user_id):
+        send_friend_request(request.user, user_id)
+        return redirect("accounts:detail", pk=user_id)

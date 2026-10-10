@@ -1,0 +1,48 @@
+
+from django.db.models import Q
+
+from .models import User, FriendRequest
+
+class FriendRequestError(Exception):
+    pass
+
+def send_friend_request(sender, receiver_id):
+    try:
+        receiver = User.objects.get(id=receiver_id)
+    except User.DoesNotExist:
+        raise FriendRequestError("User does not exists")
+
+    if receiver == sender:
+        raise FriendRequestError("You can't invite youself")
+
+    try:
+        existing_request = FriendRequest.objects.get(
+            Q(sender=sender, receiver=receiver) | 
+            Q(sender=receiver, receiver=sender)
+        )
+        request_status = existing_request.status
+
+        match request_status:
+            case FriendRequest.InvitationStatus.PENDING:
+                raise FriendRequestError("Invitation is already sent")
+            case FriendRequest.InvitationStatus.ACCEPTED:
+                raise FriendRequestError("You are friends already")
+            case FriendRequest.InvitationStatus.DECLINED:
+                existing_request.status = FriendRequest.InvitationStatus.PENDING
+                existing_request.sender = sender
+                existing_request.receiver = receiver
+
+                existing_request.save(update_fields=[
+                    "status", "sender", "receiver", "updated_at"
+                ])
+                return existing_request
+        
+    except FriendRequest.DoesNotExist:
+        friend_request = FriendRequest(
+            sender=sender,
+            receiver=receiver,
+        )
+        friend_request.save()
+        
+        return friend_request
+    

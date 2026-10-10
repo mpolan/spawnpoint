@@ -48,6 +48,14 @@ class FriendRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @classmethod
+    def are_friends(cls, user_a: User, user_b: User) -> bool:
+        return cls.objects.filter(
+            (Q(sender=user_a, receiver=user_b) |
+            Q(sender=user_b, receiver=user_a)),
+            status=cls.InvitationStatus.ACCEPTED
+        ).exists()
+
     def __str__(self):
         return f"{self.sender} -> {self.receiver}"
 

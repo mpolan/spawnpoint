@@ -3,12 +3,13 @@ from django.urls import reverse_lazy
 from django.shortcuts import redirect
 from django.views import View
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
+from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 
-from .services import send_friend_request
-from .models import User
+from .services import FriendRequestError, send_friend_request, accept_friend_request, decline_friend_request
+from .models import User, FriendRequest
 from .forms import RegisterForm, ProfileEditForm
 
 class UserListView(ListView):
@@ -26,6 +27,14 @@ class UserDetailView(DetailView):
         viewer = self.request.user
         context["can_view_full_profile"] = self.object.can_view_profile(viewer)
         context['is_owner'] = viewer.is_authenticated and viewer.pk == self.object.pk
+
+        #friend requests
+        context["friend_request"] = None
+        if viewer.is_authenticated and not context["is_owner"]:
+            context["friend_request"] = FriendRequest.objects.filter(
+                Q(sender=viewer, receiver=self.object) | 
+                Q(sender=self.object, receiver=viewer)
+            ).first()
         return context
     
 
@@ -53,5 +62,28 @@ class ProfileEditView(LoginRequiredMixin, UpdateView):
 
 class SendFriendRequestView(LoginRequiredMixin, View):
     def post(self, request, user_id):
-        send_friend_request(request.user, user_id)
+        try:
+            send_friend_request(request.user, user_id)
+            messages.success(request, "Invitation has been sent")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+        
         return redirect("accounts:detail", pk=user_id)
+    
+class AcceptFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, inv_id):
+        try:
+            accept_friend_request(request.user, inv_id)
+            messages.success(request, "Invitation accepted")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+
+        return redirect("accounts:me")
+    
+class DeclineFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, inv_id):
+        try:
+            decline_friend_request(request.user, inv_id)
+            messages.success(request, "Invitation declined")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 

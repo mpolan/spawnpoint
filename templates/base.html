@@ -129,21 +129,24 @@
     </nav>
 
     <!-- Komunikaty Django -->
+    <!-- Include SweetAlert.js -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
     {% if messages %}
-        <div class="container mt-3">
-            {% for message in messages %}
-                <div class="alert alert-{{ message.tags|default:'info' }}
-                            alert-dismissible fade show"
-                     role="alert">
-                    {{ message }}
-
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="alert"
-                            aria-label="Zamknij"></button>
-                </div>
-            {% endfor %}
-        </div>
+        <!-- Iterate over Django messages -->
+        {% for message in messages %}
+            <!-- Display messages using SweetAlert.js -->
+            <script>
+                Swal.fire({
+                    icon: '{{ message.tags }}',
+                    title: '{{ message.tags|capfirst }}',
+                    text: '{{ message|escapejs }}',
+                    timer: 3000,
+                    timerProgressBar: true,
+                    showConfirmButton: false,
+                    position: 'center'
+                });
+            </script>
+        {% endfor %}
     {% endif %}
 
     <!-- Treść strony -->

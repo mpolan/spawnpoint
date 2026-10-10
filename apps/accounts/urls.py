@@ -10,6 +10,8 @@ urlpatterns = [
     path('me/edit/', views.ProfileEditView.as_view(), name='edit'),
     path('<int:pk>/', views.UserDetailView.as_view(), name='detail'),
     path('<int:user_id>/invite/', views.SendFriendRequestView.as_view(), name='send_friend_request'),
+    path('invitation/<int:inv_id>/accept/', views.AcceptFriendRequestView.as_view(), name='accept_friend_request'),
+    path('invitation/<int:inv_id>/decline/', views.DeclineFriendRequestView.as_view(), name='decline_friend_request'),
 
     # path('login/', views.UserListView.as_view(), name='login'),
     path('register/', views.RegisterView.as_view(), name='register'),

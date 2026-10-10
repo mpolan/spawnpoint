@@ -45,4 +45,45 @@ def send_friend_request(sender, receiver_id):
         friend_request.save()
         
         return friend_request
-    
+
+def accept_friend_request(receiver, sender_id):
+    try:
+        sender = User.objects.get(id=sender_id)
+    except User.DoesNotExist:
+        raise FriendRequestError("User does not exists")
+
+    try:
+        record = FriendRequest.objects.get(
+            receiver=receiver, sender=sender,
+            status=FriendRequest.InvitationStatus.PENDING
+        )
+        record.status = FriendRequest.InvitationStatus.ACCEPTED
+        record.save(update_fields=[
+            "status", 'updated_at'
+        ])
+
+        return record
+
+    except FriendRequest.DoesNotExist:
+        raise FriendRequestError("No pending invitation from this user")
+
+def decline_friend_request(receiver, sender_id):
+    try:
+        sender = User.objects.get(id=sender_id)
+    except User.DoesNotExist:
+        raise FriendRequestError("User does not exists")
+
+    try:
+        record = FriendRequest.objects.get(
+            receiver=receiver, sender=sender,
+            status=FriendRequest.InvitationStatus.PENDING
+        )
+        record.status = FriendRequest.InvitationStatus.DECLINED
+        record.save(update_fields=[
+            "status", 'updated_at'
+        ])
+
+        return record
+
+    except FriendRequest.DoesNotExist:
+        raise FriendRequestError("No pending invitation from this user")

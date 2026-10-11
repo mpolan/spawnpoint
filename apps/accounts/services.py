@@ -6,9 +6,9 @@ from .models import User, FriendRequest
 class FriendRequestError(Exception):
     pass
 
-def send_friend_request(sender: User, receiver_id: int) -> FriendRequest:
+def send_friend_request(sender: User, receiver_username: str) -> FriendRequest:
     try:
-        receiver = User.objects.get(id=receiver_id)
+        receiver = User.objects.get(username=receiver_username)
     except User.DoesNotExist:
         raise FriendRequestError("User does not exists")
 

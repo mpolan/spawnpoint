@@ -19,6 +19,8 @@ class UserListView(ListView):
 
 class UserDetailView(DetailView):
     model = User
+    slug_field="username"
+    slug_url_kwarg="username"
     template_name='users/detail.html'
     context_object_name='profile_user'
 
@@ -62,14 +64,14 @@ class ProfileEditView(LoginRequiredMixin, UpdateView):
 # ================ FRIENDS: ================
 
 class SendFriendRequestView(LoginRequiredMixin, View):
-    def post(self, request, user_id):
+    def post(self, request, receiver_username):
         try:
-            send_friend_request(request.user, user_id)
+            send_friend_request(request.user, receiver_username)
             messages.success(request, "Invitation has been sent")
         except FriendRequestError as e:
             messages.error(request, str(e)) 
         
-        return redirect("accounts:detail", pk=user_id)
+        return redirect("accounts:detail", username=receiver_username)
     
 class AcceptFriendRequestView(LoginRequiredMixin, View):
     def post(self, request, inv_id):

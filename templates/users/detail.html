@@ -24,7 +24,7 @@
 {% if user.is_authenticated and not is_owner %}
 
     {% if friend_request is None or friend_request.status == "CA"%}
-        <form method="post" action="{% url 'accounts:send_friend_request' profile_user.pk %}">
+        <form method="post" action="{% url 'accounts:send_friend_request' profile_user.username %}">
             {% csrf_token %}
             <button type="submit">Dodaj do znajomych</button>
         </form>
@@ -40,7 +40,7 @@
         <p>Jesteście znajomymi</p>
 
     {% elif friend_request.status == "DC" %}
-        <form method="post" action="{% url 'accounts:send_friend_request' profile_user.pk %}">
+        <form method="post" action="{% url 'accounts:send_friend_request' profile_user.username %}">
             {% csrf_token %}
             <button type="submit">Wyślij zaproszenie ponownie</button>
         </form>

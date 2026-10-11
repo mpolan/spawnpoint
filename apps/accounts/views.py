@@ -101,17 +101,21 @@ class FriendsDashboardView(LoginRequiredMixin, TemplateView):
             (Q(receiver=self.request.user) |
             Q(sender=self.request.user)),
             status=FriendRequest.InvitationStatus.ACCEPTED
-        )
+        ).select_related("sender", "receiver")
+        
         received_requests = FriendRequest.objects.filter(
             Q(receiver=self.request.user),
             status=FriendRequest.InvitationStatus.PENDING
-        )
+        ).select_related("sender")
+
         sent_requests = FriendRequest.objects.filter(
             Q(sender=self.request.user),
             status=FriendRequest.InvitationStatus.PENDING
-        )
+        ).select_related("receiver")
+
         context["friends"] = friends
         context["received_requests"] = received_requests
         context["sent_requests"] = sent_requests
+        
         return context
     

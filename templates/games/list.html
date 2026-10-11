@@ -11,7 +11,7 @@
                 {% if game.cover_image %}
                     <img src="{{ game.cover_image.url }}" alt="{{ game.title }}">
                 {% endif %}
-                <h2>{{ game.title }}</h2>
+                <h2><a href="{% url "games:detail" game.slug %}">{{ game.title }}</a></h2>
                 <p>{{ game.slug }}</p>
                 {% if game.description %}
                     <p>{{ game.description|truncatewords:25 }}</p>

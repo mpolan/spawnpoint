@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  {% for friend in friends %}
+    {% if friend.sender.id == user.id %}
+      {% if friend.receiver.avatar %}
+        <img width="100" height="100" src="{{ friend.receiver.avatar.url }}" alt="Avatar użytkownika {{ friend.receiver.get_display_name }}" />
+      {% else %}
+          <p>{{ friend.receiver.get_display_name|first|upper }}</p>
+      {% endif %}
+      <p>{{ friend.receiver.get_display_name }}</p>
+    {% elif friend.receiver.id == user.id %}
+      {% if friend.sender.avatar %}
+        <img width="100" height="100" src="{{ friend.sender.avatar.url }}" alt="Avatar użytkownika {{ friend.sender.get_display_name }}" />
+      {% else %}
+        <p>{{ friend.sender.get_display_name|first|upper }}</p>
+      {% endif %}
+      <p>{{ friend.sender.get_display_name }}</p>
+    {% endif %}
+  {% endfor %}
+
+  <h2>received</h2>
+  {% for received_request in received_requests %}
+    {% if received_request.sender.avatar %}
+      <img width="100" height="100" src="{{ received_request.sender.avatar.url }}" alt="Avatar użytkownika {{ received_request.sender.get_display_name }}" />
+    {% else %}
+      <p>{{ received_request.sender.get_display_name|first|upper }}</p>
+    {% endif %}
+    <p>{{ received_request.sender.get_display_name }}</p>
+    <form method="post" action="{% url 'accounts:accept_friend_request' received_request.pk %}">
+      {% csrf_token %}
+      <button type="submit">Zaakceptuj zaproszenie</button>
+    </form>
+    <form method="post" action="{% url 'accounts:decline_friend_request' received_request.pk %}">
+      {% csrf_token %}
+      <button type="submit">Odrzuć zaproszenie</button>
+    </form>
+  {% endfor %}
+
+  <h2>sent</h2>
+  {% for sent_request in sent_requests %}
+    {% if sent_request.receiver.avatar %}
+      <img width="100" height="100" src="{{ sent_request.receiver.avatar.url }}" alt="Avatar użytkownika {{ sent_request.receiver.get_display_name }}" />
+    {% else %}
+      <p>{{ sent_request.receiver.get_display_name|first|upper }}</p>
+    {% endif %}
+    <p>{{ sent_request.receiver.get_display_name }}</p>
+  {% endfor %}
+{% endblock %}

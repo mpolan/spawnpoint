@@ -1,46 +1,66 @@
 <!DOCTYPE html>
 <html lang="pl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}SpawnPoint{% endblock %} | SpawnPoint</title>
-</head>
-<body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      {% block title %}
+        SpawnPoint
+      {% endblock %}| SpawnPoint
+    </title>
+    {% comment %} <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous" /> {% endcomment %}
+  </head>
+  <body>
     <nav>
-        <a href="{% url 'home' %}">SpawnPoint</a>
-        <ul>
-            <li><a href="{% url 'games:list' %}">Gry</a></li>
-            <li>Wydarzenia</li>
-            <li>Aktualności</li>
-        </ul>
-        {% if user.is_authenticated %}
-            <p>{{ user.get_display_name }}</p>
-            <a href="{% url 'accounts:me' %}">Moje konto</a>
-            <form action="{% url 'accounts:logout' %}" method="post">
-                {% csrf_token %}
-                <button type="submit">Wyloguj</button>
-            </form>
-        {% else %}
-            <a href="{% url 'accounts:login' %}">Zaloguj</a>
-            <a href="{% url 'accounts:register' %}">Rejestracja</a>
-        {% endif %}
+      <a href="{% url 'home' %}">SpawnPoint</a>
+      <ul>
+        <li>
+          <a href="{% url 'games:list' %}">Gry</a>
+        </li>
+        <li>Wydarzenia</li>
+        <li>Aktualności</li>
+      </ul>
+      {% if user.is_authenticated %}
+        <p>{{ user.get_display_name }}</p>
+        <a href="{% url 'accounts:me' %}">Moje konto</a>
+        <a href="{% url 'accounts:friends_dashboard' %}">Znajomi</a>
+        <form action="{% url 'accounts:logout' %}" method="post">
+          {% csrf_token %}
+          <button type="submit">Wyloguj</button>
+        </form>
+      {% else %}
+        <a href="{% url 'accounts:login' %}">Zaloguj</a>
+        <a href="{% url 'accounts:register' %}">Rejestracja</a>
+      {% endif %}
     </nav>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
     {% if messages %}
-        <ul aria-label="Komunikaty">
-            {% for message in messages %}
-                <li>{{ message.tags|capfirst }}: {{ message }}</li>
-            {% endfor %}
-        </ul>
+      <!-- Iterate over Django messages -->
+      {% for message in messages %}
+        <!-- Display messages using SweetAlert.js -->
+        <script>
+          Swal.fire({
+            icon: '{{ message.tags }}',
+            title: '{{ message.tags|capfirst }}',
+            text: '{{ message|escapejs }}',
+            timer: 3000,
+            timerProgressBar: true,
+            showConfirmButton: false,
+            position: 'center'
+          })
+        </script>
+      {% endfor %}
     {% endif %}
 
     <main>
-        {% block content %}
-        {% endblock %}
+      {% block content %}
+
+      {% endblock %}
     </main>
 
     <footer>
-        <p>SpawnPoint &copy; 2026</p>
+      <p>SpawnPoint &copy; 2026</p>
     </footer>
-</body>
+  </body>
 </html>

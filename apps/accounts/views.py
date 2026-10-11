@@ -2,7 +2,7 @@ from typing import Any
 from django.urls import reverse_lazy
 from django.shortcuts import redirect
 from django.views import View
-from django.views.generic import ListView, DetailView, CreateView, UpdateView
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -59,6 +59,7 @@ class ProfileEditView(LoginRequiredMixin, UpdateView):
     def get_object(self):
         return self.request.user
 
+# ================ FRIENDS: ================
 
 class SendFriendRequestView(LoginRequiredMixin, View):
     def post(self, request, user_id):
@@ -78,7 +79,7 @@ class AcceptFriendRequestView(LoginRequiredMixin, View):
         except FriendRequestError as e:
             messages.error(request, str(e)) 
 
-        return redirect("accounts:me")
+        return redirect("accounts:friends_dashboard")
     
 class DeclineFriendRequestView(LoginRequiredMixin, View):
     def post(self, request, inv_id):
@@ -87,3 +88,30 @@ class DeclineFriendRequestView(LoginRequiredMixin, View):
             messages.success(request, "Invitation declined")
         except FriendRequestError as e:
             messages.error(request, str(e)) 
+
+        return redirect("accounts:friends_dashboard")
+
+
+class FriendsDashboardView(LoginRequiredMixin, TemplateView):
+    template_name='users/friends.html'
+
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        friends = FriendRequest.objects.filter(
+            (Q(receiver=self.request.user) |
+            Q(sender=self.request.user)),
+            status=FriendRequest.InvitationStatus.ACCEPTED
+        )
+        received_requests = FriendRequest.objects.filter(
+            Q(receiver=self.request.user),
+            status=FriendRequest.InvitationStatus.PENDING
+        )
+        sent_requests = FriendRequest.objects.filter(
+            Q(sender=self.request.user),
+            status=FriendRequest.InvitationStatus.PENDING
+        )
+        context["friends"] = friends
+        context["received_requests"] = received_requests
+        context["sent_requests"] = sent_requests
+        return context
+    

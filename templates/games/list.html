@@ -4,10 +4,37 @@
   <h1>Games</h1>
   <p>List of games available in the system.</p>
 
-  <form action="">
-    Wyszukaj grę:<input type="text" name="q" value="{{ request.GET.q }}" />
+  <form action="{% url 'games:list' %}" method="get">
+    <label for="game-query">Nazwa:</label>
+    <input type="text" id="game-query" name="q" value="{{ q_value }}" />
+
+    <label for="game-genre">Gatunek:</label>
+    <select id="game-genre" name="genre">
+      <option value="">Wszystkie gatunki</option>
+      {% for genre in genres %}
+        {% if genre.slug == genre_value %}
+          <option value="{{ genre.slug }}" selected>{{ genre.name }}</option>
+        {% else %}
+          <option value="{{ genre.slug }}">{{ genre.name }}</option>
+        {% endif %}
+      {% endfor %}
+    </select>
+
+    <label for="game-platform">Platforma:</label>
+    <select id="game-platform" name="platform">
+      <option value="">Wszystkie platformy</option>
+      {% for platform in platforms %}
+        {% if platform.slug == platform_value %}
+          <option value="{{ platform.slug }}" selected>{{ platform.name }}</option>
+        {% else %}
+          <option value="{{ platform.slug }}">{{ platform.name }}</option>
+        {% endif %}
+      {% endfor %}
+    </select>
+
     <button type="submit">Szukaj</button>
   </form>
+
   {% if games %}
     <ul>
       {% for game in games %}

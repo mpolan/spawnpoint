@@ -1,77 +1,50 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h1 class="mb-1">Games</h1>
-            <p class="text-muted mb-0">List of games available in the system.</p>
-        </div>
-    </div>
+<h1>Games</h1>
+<p>List of games available in the system.</p>
 
-    {% if games %}
-        <div class="row g-4">
-            {% for game in games %}
-                <div class="col-md-6 col-lg-4">
-                    <div class="card h-100 shadow-sm">
-                        {% if game.cover_image %}
-                            <img src="{{ game.cover_image.url }}" class="card-img-top" alt="{{ game.title }}">
-                        {% endif %}
-
-                        <div class="card-body">
-                            <h5 class="card-title mb-1">{{ game.title }}</h5>
-                            <small class="text-muted">{{ game.slug }}</small>
-
-                            {% if game.description %}
-                                <p class="card-text mt-3">
-                                    {{ game.description|truncatewords:25 }}
-                                </p>
-                            {% endif %}
-
-                            {% if game.release_date %}
-                                <p class="mb-1">
-                                    <strong>Release date:</strong> {{ game.release_date }}
-                                </p>
-                            {% endif %}
-
-                            {% if game.developer %}
-                                <p class="mb-1">
-                                    <strong>Developer:</strong> {{ game.developer }}
-                                </p>
-                            {% endif %}
-
-                            {% if game.publisher %}
-                                <p class="mb-3">
-                                    <strong>Publisher:</strong> {{ game.publisher }}
-                                </p>
-                            {% endif %}
-
-                            {% if game.platforms.all %}
-                                <div class="mb-2">
-                                    <strong>Platforms:</strong><br>
-                                    {% for platform in game.platforms.all %}
-                                        <span class="badge text-bg-primary">{{ platform.name }}</span>
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-
-                            {% if game.genres.all %}
-                                <div>
-                                    <strong>Genres:</strong><br>
-                                    {% for genre in game.genres.all %}
-                                        <span class="badge text-bg-secondary">{{ genre.name }}</span>
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <div class="alert alert-info">
-            No games available.
-        </div>
-    {% endif %}
-</div>
+{% if games %}
+    <ul>
+        {% for game in games %}
+            <li>
+                {% if game.cover_image %}
+                    <img src="{{ game.cover_image.url }}" alt="{{ game.title }}">
+                {% endif %}
+                <h2>{{ game.title }}</h2>
+                <p>{{ game.slug }}</p>
+                {% if game.description %}
+                    <p>{{ game.description|truncatewords:25 }}</p>
+                {% endif %}
+                {% if game.release_date %}
+                    <p>Release date: {{ game.release_date }}</p>
+                {% endif %}
+                {% if game.developer %}
+                    <p>Developer: {{ game.developer }}</p>
+                {% endif %}
+                {% if game.publisher %}
+                    <p>Publisher: {{ game.publisher }}</p>
+                {% endif %}
+                {% if game.platforms.all %}
+                    <p>Platforms:</p>
+                    <ul>
+                        {% for platform in game.platforms.all %}
+                            <li>{{ platform.name }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                {% if game.genres.all %}
+                    <p>Genres:</p>
+                    <ul>
+                        {% for genre in game.genres.all %}
+                            <li>{{ genre.name }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p>No games available.</p>
+{% endif %}
 {% endblock %}

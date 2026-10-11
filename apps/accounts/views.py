@@ -1,10 +1,15 @@
 from typing import Any
-from django.views.generic import ListView, DetailView, CreateView, UpdateView
+from django.urls import reverse_lazy
+from django.shortcuts import redirect
+from django.views import View
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView
+from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.urls import reverse_lazy
+from django.db.models import Q
 
-from .models import User
+from .services import FriendRequestError, send_friend_request, accept_friend_request, decline_friend_request, cancel_friend_request, remove_friend
+from .models import User, FriendRequest
 from .forms import RegisterForm, ProfileEditForm
 
 class UserListView(ListView):
@@ -14,6 +19,8 @@ class UserListView(ListView):
 
 class UserDetailView(DetailView):
     model = User
+    slug_field="username"
+    slug_url_kwarg="username"
     template_name='users/detail.html'
     context_object_name='profile_user'
 
@@ -22,6 +29,14 @@ class UserDetailView(DetailView):
         viewer = self.request.user
         context["can_view_full_profile"] = self.object.can_view_profile(viewer)
         context['is_owner'] = viewer.is_authenticated and viewer.pk == self.object.pk
+
+        #friend requests
+        context["friend_request"] = None
+        if viewer.is_authenticated and not context["is_owner"]:
+            context["friend_request"] = FriendRequest.objects.filter(
+                Q(sender=viewer, receiver=self.object) | 
+                Q(sender=self.object, receiver=viewer)
+            ).first()
         return context
     
 
@@ -45,3 +60,83 @@ class ProfileEditView(LoginRequiredMixin, UpdateView):
 
     def get_object(self):
         return self.request.user
+
+# ================ FRIENDS: ================
+
+class SendFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, receiver_username):
+        try:
+            send_friend_request(request.user, receiver_username)
+            messages.success(request, "Invitation has been sent")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+        
+        return redirect("accounts:detail", username=receiver_username)
+    
+class AcceptFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, inv_id):
+        try:
+            accept_friend_request(request.user, inv_id)
+            messages.success(request, "Invitation accepted")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+
+        return redirect("accounts:friends_dashboard")
+    
+class DeclineFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, inv_id):
+        try:
+            decline_friend_request(request.user, inv_id)
+            messages.success(request, "Invitation declined")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+
+        return redirect("accounts:friends_dashboard")
+
+class CancelFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, inv_id):
+        try:
+            cancel_friend_request(request.user, inv_id)
+            messages.success(request, "Invitation cancelled")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+
+        return redirect("accounts:friends_dashboard")
+
+class RemoveFriendView(LoginRequiredMixin, View):
+    def post(self, request, inv_id):
+        try:
+            remove_friend(request.user, inv_id)
+            messages.success(request, "Friend removed")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+
+        return redirect("accounts:friends_dashboard")
+
+class FriendsDashboardView(LoginRequiredMixin, TemplateView):
+    template_name='users/friends.html'
+
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        friends = FriendRequest.objects.filter(
+            (Q(receiver=self.request.user) |
+            Q(sender=self.request.user)),
+            status=FriendRequest.InvitationStatus.ACCEPTED
+        ).select_related("sender", "receiver")
+        
+        received_requests = FriendRequest.objects.filter(
+            Q(receiver=self.request.user),
+            status=FriendRequest.InvitationStatus.PENDING
+        ).select_related("sender")
+
+        sent_requests = FriendRequest.objects.filter(
+            Q(sender=self.request.user),
+            status=FriendRequest.InvitationStatus.PENDING
+        ).select_related("receiver")
+
+        context["friends"] = friends
+        context["received_requests"] = received_requests
+        context["sent_requests"] = sent_requests
+        
+        return context
+    

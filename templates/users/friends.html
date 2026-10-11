@@ -17,6 +17,11 @@
       {% endif %}
       <p>{{ friend.sender.get_display_name }}</p>
     {% endif %}
+    <form method="post" action="{% url 'accounts:remove_friend' friend.pk %}" 
+          onsubmit="return confirm('Czy na pewno chcesz usunąć tego użytkownika ze znajomych?');">
+      {% csrf_token %}
+      <button type="submit">Usuń znajomego</button>
+    </form>
   {% endfor %}
 
   <h2>received</h2>

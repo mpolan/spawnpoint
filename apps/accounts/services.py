@@ -6,7 +6,7 @@ from .models import User, FriendRequest
 class FriendRequestError(Exception):
     pass
 
-def send_friend_request(sender, receiver_id):
+def send_friend_request(sender: User, receiver_id: int) -> FriendRequest:
     try:
         receiver = User.objects.get(id=receiver_id)
     except User.DoesNotExist:
@@ -55,7 +55,7 @@ def send_friend_request(sender, receiver_id):
         
         return friend_request
 
-def accept_friend_request(receiver, inv_id):
+def accept_friend_request(receiver: User, inv_id: int) -> FriendRequest:
     try:
         record = FriendRequest.objects.get(
             pk=inv_id, receiver=receiver,
@@ -71,7 +71,7 @@ def accept_friend_request(receiver, inv_id):
     except FriendRequest.DoesNotExist:
         raise FriendRequestError("No pending invitation from this user")
 
-def decline_friend_request(receiver, inv_id):
+def decline_friend_request(receiver: User, inv_id: int) -> FriendRequest:
     try:
         record = FriendRequest.objects.get(
             pk=inv_id, receiver=receiver,
@@ -102,3 +102,16 @@ def cancel_friend_request(sender: User, inv_id: int) -> FriendRequest:
 
     except FriendRequest.DoesNotExist:
         raise FriendRequestError("No pending invitation sent to that user")
+
+def remove_friend(user: User, inv_id: int) -> None:
+    try:        
+        friendship = FriendRequest.objects.get(
+            (Q(sender=user) | Q(receiver=user)),
+            pk=inv_id,
+            status=FriendRequest.InvitationStatus.ACCEPTED
+        )
+
+        friendship.delete()
+
+    except FriendRequest.DoesNotExist:
+        raise FriendRequestError("You are not friends")

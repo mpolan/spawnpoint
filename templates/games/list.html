@@ -1,50 +1,54 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h1>Games</h1>
-<p>List of games available in the system.</p>
+  <h1>Games</h1>
+  <p>List of games available in the system.</p>
 
-{% if games %}
+  <form action="">
+    Wyszukaj grę:<input type="text" name="q" value="{{ request.GET.q }}" />
+    <button type="submit">Szukaj</button>
+  </form>
+  {% if games %}
     <ul>
-        {% for game in games %}
-            <li>
-                {% if game.cover_image %}
-                    <img src="{{ game.cover_image.url }}" alt="{{ game.title }}">
-                {% endif %}
-                <h2><a href="{% url "games:detail" game.slug %}">{{ game.title }}</a></h2>
-                <p>{{ game.slug }}</p>
-                {% if game.description %}
-                    <p>{{ game.description|truncatewords:25 }}</p>
-                {% endif %}
-                {% if game.release_date %}
-                    <p>Release date: {{ game.release_date }}</p>
-                {% endif %}
-                {% if game.developer %}
-                    <p>Developer: {{ game.developer }}</p>
-                {% endif %}
-                {% if game.publisher %}
-                    <p>Publisher: {{ game.publisher }}</p>
-                {% endif %}
-                {% if game.platforms.all %}
-                    <p>Platforms:</p>
-                    <ul>
-                        {% for platform in game.platforms.all %}
-                            <li>{{ platform.name }}</li>
-                        {% endfor %}
-                    </ul>
-                {% endif %}
-                {% if game.genres.all %}
-                    <p>Genres:</p>
-                    <ul>
-                        {% for genre in game.genres.all %}
-                            <li>{{ genre.name }}</li>
-                        {% endfor %}
-                    </ul>
-                {% endif %}
-            </li>
-        {% endfor %}
+      {% for game in games %}
+        <li>
+          {% if game.cover_image %}
+            <img src="{{ game.cover_image.url }}" alt="{{ game.title }}" />
+          {% endif %}
+          <h2><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></h2>
+          <p>{{ game.slug }}</p>
+          {% if game.description %}
+            <p>{{ game.description|truncatewords:25 }}</p>
+          {% endif %}
+          {% if game.release_date %}
+            <p>Release date: {{ game.release_date }}</p>
+          {% endif %}
+          {% if game.developer %}
+            <p>Developer: {{ game.developer }}</p>
+          {% endif %}
+          {% if game.publisher %}
+            <p>Publisher: {{ game.publisher }}</p>
+          {% endif %}
+          {% if game.platforms.all %}
+            <p>Platforms:</p>
+            <ul>
+              {% for platform in game.platforms.all %}
+                <li>{{ platform.name }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% if game.genres.all %}
+            <p>Genres:</p>
+            <ul>
+              {% for genre in game.genres.all %}
+                <li>{{ genre.name }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </li>
+      {% endfor %}
     </ul>
-{% else %}
+  {% else %}
     <p>No games available.</p>
-{% endif %}
+  {% endif %}
 {% endblock %}

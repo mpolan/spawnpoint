@@ -47,7 +47,7 @@
     <p>{{ sent_request.receiver.get_display_name }}</p>
     <form method="post" action="{% url 'accounts:cancel_friend_request' sent_request.pk %}">
       {% csrf_token %}
-      <button type="submit">Odrzuć zaproszenie</button>
+      <button type="submit">Anuluj zaproszenie</button>
     </form>
   {% endfor %}
 {% endblock %}

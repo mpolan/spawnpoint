@@ -27,9 +27,17 @@ class User(AbstractUser):
 
 
     def can_view_profile(self, viewer) -> bool:
-        if viewer.is_authenticated and viewer.pk == self.pk:
+        if viewer.pk == self.pk: #? viewer is owner
             return True
-        return self.profile_visibility == self.ProfileVisibility.PUBLIC
+        
+        if self.profile_visibility == self.ProfileVisibility.PUBLIC:
+            return True
+        
+        if viewer.is_authenticated:
+            if self.profile_visibility == self.ProfileVisibility.FRIENDS:
+                if FriendRequest.are_friends(viewer, self):
+                    return True
+        return False
 
     
     def __str__(self):

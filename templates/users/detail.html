@@ -23,7 +23,7 @@
 {% endif %}
 {% if user.is_authenticated and not is_owner %}
 
-    {% if friend_request is None %}
+    {% if friend_request is None or friend_request.status == "CA"%}
         <form method="post" action="{% url 'accounts:send_friend_request' profile_user.pk %}">
             {% csrf_token %}
             <button type="submit">Dodaj do znajomych</button>

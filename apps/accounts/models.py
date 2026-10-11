@@ -40,6 +40,7 @@ class FriendRequest(models.Model):
         PENDING = "PN", _("Wysłano")
         ACCEPTED = "AC", _("Zaakceptowano")
         DECLINED = "DC", _("Odrzucono")
+        CANCELLED = "CA", _("Anulowano")
 
     sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_friend_requests")
     receiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_friend_requests")

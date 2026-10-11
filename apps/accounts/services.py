@@ -36,6 +36,15 @@ def send_friend_request(sender, receiver_id):
                     "status", "sender", "receiver", "updated_at"
                 ])
                 return existing_request
+            case FriendRequest.InvitationStatus.CANCELLED:
+                existing_request.status = FriendRequest.InvitationStatus.PENDING
+                existing_request.sender = sender
+                existing_request.receiver = receiver
+                
+                existing_request.save(update_fields=[
+                    "status", "sender", "receiver", "updated_at"
+                ])
+                return existing_request
         
     except FriendRequest.DoesNotExist:
         friend_request = FriendRequest(
@@ -77,3 +86,19 @@ def decline_friend_request(receiver, inv_id):
 
     except FriendRequest.DoesNotExist:
         raise FriendRequestError("No pending invitation from this user")
+
+def cancel_friend_request(sender: User, inv_id: int) -> FriendRequest:
+    try:
+        record = FriendRequest.objects.get(
+            pk=inv_id, sender=sender,
+            status=FriendRequest.InvitationStatus.PENDING
+        )
+        record.status = FriendRequest.InvitationStatus.CANCELLED
+        record.save(update_fields=[
+            "status", 'updated_at'
+        ])
+
+        return record
+
+    except FriendRequest.DoesNotExist:
+        raise FriendRequestError("No pending invitation sent to that user")

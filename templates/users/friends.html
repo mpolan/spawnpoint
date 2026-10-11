@@ -6,7 +6,7 @@
       {% if friend.receiver.avatar %}
         <img width="100" height="100" src="{{ friend.receiver.avatar.url }}" alt="Avatar użytkownika {{ friend.receiver.get_display_name }}" />
       {% else %}
-          <p>{{ friend.receiver.get_display_name|first|upper }}</p>
+        <p>{{ friend.receiver.get_display_name|first|upper }}</p>
       {% endif %}
       <p>{{ friend.receiver.get_display_name }}</p>
     {% elif friend.receiver.id == user.id %}
@@ -45,5 +45,9 @@
       <p>{{ sent_request.receiver.get_display_name|first|upper }}</p>
     {% endif %}
     <p>{{ sent_request.receiver.get_display_name }}</p>
+    <form method="post" action="{% url 'accounts:cancel_friend_request' sent_request.pk %}">
+      {% csrf_token %}
+      <button type="submit">Odrzuć zaproszenie</button>
+    </form>
   {% endfor %}
 {% endblock %}

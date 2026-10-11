@@ -8,7 +8,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 
-from .services import FriendRequestError, send_friend_request, accept_friend_request, decline_friend_request
+from .services import FriendRequestError, send_friend_request, accept_friend_request, decline_friend_request, cancel_friend_request
 from .models import User, FriendRequest
 from .forms import RegisterForm, ProfileEditForm
 
@@ -91,6 +91,15 @@ class DeclineFriendRequestView(LoginRequiredMixin, View):
 
         return redirect("accounts:friends_dashboard")
 
+class CancelFriendRequestView(LoginRequiredMixin, View):
+    def post(self, request, inv_id):
+        try:
+            cancel_friend_request(request.user, inv_id)
+            messages.success(request, "Invitation cancelled")
+        except FriendRequestError as e:
+            messages.error(request, str(e)) 
+
+        return redirect("accounts:friends_dashboard")
 
 class FriendsDashboardView(LoginRequiredMixin, TemplateView):
     template_name='users/friends.html'

@@ -3,10 +3,10 @@ from django.db.models import Q, F
 
 from .models import Game, Genre, Platform
 
-SORT_VALUE ={
+SORT_OPTIONS ={
     "title_a_z": "title",
     "title_z_a": "-title",
-    "premiere_newest":F("-release_date").desc(nulls_last=True),
+    "premiere_newest":F("release_date").desc(nulls_last=True),
     "premiere_oldest":F("release_date").asc(nulls_last=True),
     #...
 }
@@ -39,7 +39,7 @@ class GameListView(ListView):
                 Q(platforms__slug=platform)
             )
 
-        queryset = queryset.order_by(SORT_VALUE.get(sort, "title"))
+        queryset = queryset.order_by(SORT_OPTIONS.get(sort, "title"))
         
         queryset = queryset.distinct()
         return queryset

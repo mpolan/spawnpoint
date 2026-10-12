@@ -32,8 +32,34 @@
       {% endfor %}
     </select>
 
+    <label for="sort-by">Sortowanie:</label>
+    <select id="sort-by" name="sort">
+      {% if sort_value == 'title_a_z' %}
+        <option value="title_a_z" selected>Tytuł A-Z</option>
+      {% else %}
+        <option value="title_a_z">Tytuł A-Z</option>
+      {% endif %}
+      {% if sort_value == 'title_z_a' %}
+        <option value="title_z_a" selected>Tytuł Z-A</option>
+      {% else %}
+        <option value="title_z_a">Tytuł Z-A</option>
+      {% endif %}
+      {% if sort_value == 'premiere_newest' %}
+        <option value="premiere_newest" selected>Premiera - najnowsze</option>
+      {% else %}
+        <option value="premiere_newest">Premiera - najnowsze</option>
+      {% endif %}
+      {% if sort_value == 'premiere_oldest' %}
+        <option value="premiere_oldest" selected>Premiera - najstarsze</option>
+      {% else %}
+        <option value="premiere_oldest">Premiera - najstarsze</option>
+      {% endif %}
+    </select>
+
     <button type="submit">Szukaj</button>
-    {% if q_value or genre_value or platform_value %}<a href="{% url 'games:list' %}">Wyczyść filtry</a>{% endif %}
+    {% if q_value or genre_value or platform_value or sort_value %}
+      <a href="{% url 'games:list' %}">Wyczyść filtry</a>
+    {% endif %}
   </form>
 
   {% if games %}

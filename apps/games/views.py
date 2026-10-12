@@ -1,5 +1,5 @@
 from django.views.generic import ListView, DetailView
-from django.db.models import Q
+from django.db.models import Q, F
 
 from .models import Game, Genre, Platform
 
@@ -15,6 +15,8 @@ class GameListView(ListView):
         query = self.request.GET.get("q", "").strip()
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
+        #? Sort:
+        sort = self.request.GET.get("sort", "").strip()
 
         if query:
             queryset = queryset.filter(
@@ -29,6 +31,16 @@ class GameListView(ListView):
             queryset = queryset.filter(
                 Q(platforms__slug=platform)
             )
+        queryset = queryset.order_by('title')
+        
+        if sort:
+            if sort == "title_z_a":
+                queryset = queryset.order_by('-title')
+            elif sort == "premiere_newest":
+                queryset = queryset.order_by('-release_date')
+            elif sort == "premiere_oldest":
+                queryset = queryset.order_by(F('release_date').desc(nulls_last=True))
+        
         queryset = queryset.distinct()
         return queryset
         
@@ -37,12 +49,15 @@ class GameListView(ListView):
         query = self.request.GET.get("q", "").strip()
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
-        context['q_value'] = query.strip()
-        context['genre_value'] = genre.strip()
-        context['platform_value'] = platform.strip()
+        sort = self.request.GET.get("sort", "").strip()
 
+        context['q_value'] = query
+        context['genre_value'] = genre
+        context['platform_value'] = platform
+        context['sort_value'] = sort
         context['genres'] = Genre.objects.order_by('name')
         context['platforms'] = Platform.objects.order_by('name')
+        
 
         return context
     

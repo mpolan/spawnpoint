@@ -125,7 +125,8 @@ class CreateRatingView(LoginRequiredMixin, FormView):
         context = {
             "game": game,
             "reviews": reviews,
-            "form": form
+            "form": form,
+            "avg_rating": game.average_rating(),
         }
 
         return render(self.request, "games/detail.html", context)

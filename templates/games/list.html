@@ -33,6 +33,7 @@
     </select>
 
     <button type="submit">Szukaj</button>
+    {% if q_value or genre_value or platform_value %}<a href="{% url 'games:list' %}">Wyczyść filtry</a>{% endif %}
   </form>
 
   {% if games %}

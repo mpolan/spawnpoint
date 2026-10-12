@@ -78,8 +78,15 @@ class GameDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         
         context['form'] = CreateReviewForm()
-
-        context["reviews"] = self.object.reviews.select_related("user").all()
+        reviews = self.object.reviews.select_related("user").all()
+        context["reviews"] = reviews
+        context['user_wrote_review'] = (
+            self.request.user.is_authenticated 
+            and reviews.filter(
+                user=self.request.user
+            ).exists()
+        )
+        context['avg_rating'] = self.object.average_rating()
         return context
     
 
@@ -94,14 +101,19 @@ class CreateRatingView(LoginRequiredMixin, FormView):
         slug = self.kwargs['slug']        
         game = get_object_or_404(Game, slug=slug)
         
-        if Review.objects.filter(game=game, user=self.request.user).exists():
+        _, created = Review.objects.get_or_create(
+            game=game,
+            user=self.request.user,
+            defaults={
+                "rating": form.cleaned_data["rating"],
+                "body": form.cleaned_data["body"],
+            }
+        )
+
+        if not created:
             form.add_error(None, "Już oceniłeś tę grę.")
             return self.form_invalid(form)
         
-        form.instance.user = self.request.user      
-        form.instance.game = game
-        
-        form.save()
         return super().form_valid(form) 
 
     def form_invalid(self, form):

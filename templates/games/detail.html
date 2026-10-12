@@ -46,27 +46,29 @@
         <li>No genres available.</li>
       {% endfor %}
     </ul>
-    <hr>
-    {% if game.average_rating is not None %}
-      <p>Średnia ocen: {{ game.average_rating }}/5</p>
+    <hr />
+    <h2>Ratings</h2>
+    {% if avg_rating is not None %}
+      <p>Średnia ocen: {{ avg_rating }}/5</p>
     {% else %}
       <p>Gra nie posiada jeszcze ocen.</p>
     {% endif %}
-    <hr>
+    <hr />
     {% for review in reviews %}
       <p>{{ review.user.username }}</p>
       <p>Ocena: {{ review.rating }}/5</p>
       <p>{{ review.body }}</p>
-      <hr>
+      <hr />
     {% empty %}
       <p>Brak recenzji tej gry.</p>
     {% endfor %}
-    <form action="{% url 'games:review' game.slug %}" method="post">
-      {% csrf_token %}
-      {{ form.as_p }}
-      <button type="submit">Ok</button>
-    </form>
-
+    {% if user.is_authenticated and not user_wrote_review%}
+      <form action="{% url 'games:review' game.slug %}" method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Ok</button>
+      </form>
+    {% endif %}
     <p>
       <a href="{% url 'games:list' %}">Back to games</a>
     </p>

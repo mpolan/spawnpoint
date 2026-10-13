@@ -61,6 +61,7 @@
       <p>{{ user_review.body }}</p>
 
       <a href="{% url 'games:update-review' user_review.pk %}">Edytuj recenzję</a>
+      <a href="{% url 'games:delete-review' user_review.pk %}">Usuń recenzję</a>
       <hr />
     {% endif %}
     <hr />

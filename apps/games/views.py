@@ -1,7 +1,7 @@
 from typing import Any
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.generic import ListView, DetailView, FormView, UpdateView
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView
 from django.db.models import Q, F
 from django.contrib.auth.mixins import LoginRequiredMixin
 
@@ -146,5 +146,15 @@ class UpdateRatingView(LoginRequiredMixin, UpdateView):
     def get_queryset(self):
         return Review.objects.filter(user=self.request.user)
     
+    def get_success_url(self):
+        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})
+
+
+class DeleteRatingView(LoginRequiredMixin, DeleteView):
+    model = Review
+
+    def get_queryset(self):
+        return Review.objects.filter(user=self.request.user)
+
     def get_success_url(self):
         return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})

@@ -9,4 +9,5 @@ urlpatterns = [
     path('<slug:slug>/', views.GameDetailView.as_view(), name='detail'),
     path('<slug:slug>/review', views.CreateRatingView.as_view(), name='review'),
     path('review/<int:pk>/edit', views.UpdateRatingView.as_view(), name='update-review'),
+    path('review/<int:pk>/delete', views.DeleteRatingView.as_view(), name='delete-review'),
 ]

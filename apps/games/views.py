@@ -139,10 +139,10 @@ class CreateRatingView(LoginRequiredMixin, FormView):
             "reviews": reviews,
             "form": form,
             "avg_rating": game.average_rating(),
+            "user_follow": GameFollow.objects.filter(user=self.request.user,game=game).first(),
         }
 
         return render(self.request, "games/detail.html", context)
-    
 
     def get_success_url(self):
         slug = self.kwargs['slug']

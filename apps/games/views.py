@@ -90,15 +90,14 @@ class GameDetailView(DetailView):
             context['user_review'] = reviews.get(user=self.request.user)
 
 
-        context['user_follows'] = (
-            self.request.user.is_authenticated 
-            and GameFollow.objects.filter(
+        context["user_follow"] = (
+            GameFollow.objects.filter(
                 user=self.request.user,
                 game=self.object
-            ).exists()
+            ).first()
+            if self.request.user.is_authenticated
+            else None
         )
-        if context['user_follows']:
-            context['user_follow'] = GameFollow.objects.get(user=self.request.user)
         
         context['avg_rating'] = self.object.average_rating()
         return context

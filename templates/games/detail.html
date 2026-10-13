@@ -7,16 +7,18 @@
 {% block content %}
   <article>
     <h1>{{ game.title }}</h1>
-    {% if user_follow %}
-      <form method="post" action="{% url 'games:unfollow' user_follow.pk %}">
-        {% csrf_token %}
-        <button type="submit">Odobserwuj</button>
-      </form>
-    {% else %}
-      <form method="post" action="{% url 'games:follow' game.slug %}">
-        {% csrf_token %}
-        <button type="submit">Obserwuj</button>
-      </form>
+    {% if user.is_authenticated %}
+      {% if user_follow %}
+        <form method="post" action="{% url 'games:unfollow' user_follow.pk %}">
+          {% csrf_token %}
+          <button type="submit">Odobserwuj</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'games:follow' game.slug %}">
+          {% csrf_token %}
+          <button type="submit">Obserwuj</button>
+        </form>
+      {% endif %}
     {% endif %}
     {% if game.cover_image %}
       <img src="{{ game.cover_image.url }}" alt="{{ game.title }}" />

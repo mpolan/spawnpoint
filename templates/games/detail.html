@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}
+  {{ game.title }}
+{% endblock %}
+
+{% block content %}
+  <article>
+    <h1>{{ game.title }}</h1>
+    {% if user.is_authenticated %}
+      {% if user_follow %}
+        <form method="post" action="{% url 'games:unfollow' user_follow.pk %}">
+          {% csrf_token %}
+          <button type="submit">Odobserwuj</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'games:follow' game.slug %}">
+          {% csrf_token %}
+          <button type="submit">Obserwuj</button>
+        </form>
+      {% endif %}
+    {% endif %}
+    {% if game.cover_image %}
+      <img src="{{ game.cover_image.url }}" alt="{{ game.title }}" />
+    {% endif %}
+
+    {% if game.description %}
+      <h2>Opis gry</h2>
+      <p>{{ game.description|linebreaksbr }}</p>
+    {% endif %}
+
+    {% if game.release_date %}
+      <p>Release date: {{ game.release_date }}</p>
+    {% endif %}
+
+    {% if game.developer %}
+      <p>Developer: {{ game.developer }}</p>
+    {% endif %}
+
+    {% if game.publisher %}
+      <p>Publisher: {{ game.publisher }}</p>
+    {% endif %}
+
+    <h2>Platforms</h2>
+    <ul>
+      {% for platform in game.platforms.all %}
+        <li>{{ platform.name }}</li>
+      {% empty %}
+        <li>No platforms available.</li>
+      {% endfor %}
+    </ul>
+
+    <h2>Genres</h2>
+    <ul>
+      {% for genre in game.genres.all %}
+        <li>{{ genre.name }}</li>
+      {% empty %}
+        <li>No genres available.</li>
+      {% endfor %}
+    </ul>
+    <hr />
+    <h2>Ratings</h2>
+    {% if avg_rating is not None %}
+      <p>Średnia ocen: {{ avg_rating }}/5</p>
+    {% else %}
+      <p>Gra nie posiada jeszcze ocen.</p>
+    {% endif %}
+    {% if user_wrote_review %}
+      <hr />
+      <hr />
+      <h3>Twoja recenzja</h3>
+      <p>Ocena: {{ user_review.rating }}/5</p>
+      <p>{{ user_review.body }}</p>
+
+      <a href="{% url 'games:update-review' user_review.pk %}">Edytuj recenzję</a>
+      <a href="{% url 'games:delete-review' user_review.pk %}">Usuń recenzję</a>
+      <hr />
+    {% endif %}
+    <hr />
+    {% for review in reviews %}
+      {% if not user_review == review %}
+        <p>{{ review.user.username }}</p>
+        <p>Ocena: {{ review.rating }}/5</p>
+        <p>{{ review.body }}</p>
+        <hr />
+      {% endif %}
+    {% empty %}
+      <p>Brak recenzji tej gry.</p>
+    {% endfor %}
+    {% if user.is_authenticated and not user_wrote_review %}
+      <form action="{% url 'games:review' game.slug %}" method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Ok</button>
+      </form>
+    {% endif %}
+    <p>
+      <a href="{% url 'games:list' %}">Back to games</a>
+    </p>
+  </article>
+{% endblock %}

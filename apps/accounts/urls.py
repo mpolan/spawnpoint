@@ -5,7 +5,7 @@ app_name = 'accounts'
 
 urlpatterns = [
     path('', include("django.contrib.auth.urls")),
-    path('list/', views.UserListView.as_view(), name='list'),
+    path('users/', views.UserListView.as_view(), name='list'),
     path('me/', views.MyProfileView.as_view(), name='me'),
     path('me/edit/', views.ProfileEditView.as_view(), name='edit'),
     path('u/<str:username>/', views.UserDetailView.as_view(), name='detail'),

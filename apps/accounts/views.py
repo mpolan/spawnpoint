@@ -15,7 +15,25 @@ from .forms import RegisterForm, ProfileEditForm
 class UserListView(ListView):
     model = User
     template_name='users/list.html'
-    context_object_name='users'
+    context_object_name='profile_users'
+
+    def get_queryset(self):
+        queryset = super().get_queryset().exclude(pk=self.request.user.pk)
+        query = self.request.GET.get('q', '').strip()
+
+        if query:
+            queryset = queryset.filter(
+                Q(username__icontains=query) |
+                Q(display_name__icontains=query)
+            )
+        return queryset
+    
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        query = self.request.GET.get("q", "").strip()
+        context['q_value'] = query
+        return context
 
 class UserDetailView(DetailView):
     model = User

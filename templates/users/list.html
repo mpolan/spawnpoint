@@ -1,6 +1,111 @@
+
 {% extends 'base.html' %}
 
 {% block content %}
-<h1>Users:</h1>
-<p>{{ users }}</p>
+  <style>
+    .users-list {
+      list-style: none;
+      padding: 0;
+      max-width: 700px;
+    }
+
+    .user-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px;
+      margin-bottom: 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    .user-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .avatar-placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: #ddd;
+      color: #333;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .user-info {
+      flex: 1;
+    }
+
+    .user-info p {
+      margin: 4px 0;
+    }
+  </style>
+
+  <h1>Użytkownicy</h1>
+
+  <form action="{% url 'accounts:list' %}" method="get">
+    <label for="user-search">Wyszukaj użytkownika:</label>
+    <input
+      type="text"
+      id="user-search"
+      name="q"
+      value="{{ q_value }}"
+      placeholder="Username lub nazwa"
+    />
+    <button type="submit">Szukaj</button>
+
+    {% if q_value %}
+      <a href="{% url 'accounts:list' %}">Wyczyść filtry</a>
+    {% endif %}
+  </form>
+
+  <hr />
+
+  {% if user.is_authenticated %}
+    {% if profile_users %}
+      <ul class="users-list">
+        {% for profile_user in profile_users %}
+          <li class="user-card">
+            <a href="{% url 'accounts:detail' profile_user.username %}">
+              {% if profile_user.avatar %}
+                <img
+                  class="user-avatar"
+                  src="{{ profile_user.avatar.url }}"
+                  alt="Avatar {{ profile_user.username }}"
+                />
+              {% else %}
+                <span class="avatar-placeholder">
+                  {{ profile_user.get_display_name|first|upper }}
+                </span>
+              {% endif %}
+            </a>
+
+            <div class="user-info">
+              <strong>
+                <a href="{% url 'accounts:detail' profile_user.username %}">
+                  {{ profile_user.get_display_name }}
+                </a>
+              </strong>
+              <p>@{{ profile_user.username }}</p>
+            </div>
+
+            <a href="{% url 'accounts:detail' profile_user.username %}">
+              Zobacz profil
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Nie znaleziono użytkowników.</p>
+    {% endif %}
+  {% else %}
+    <p>Zaloguj się, aby przeglądać użytkowników.</p>
+  {% endif %}
 {% endblock %}

@@ -57,4 +57,15 @@ class Review(models.Model):
     class Meta:
         unique_together = ['game', 'user'] #? jedna recenzja gry per user
         ordering = ['-created_at']
-         
+
+class GameFollow(models.Model):
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name='follows')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='follows')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+         return f"{self.user.username} follows {self.game.title}"
+
+    class Meta:
+        unique_together = ['game', 'user'] #? Jeden follow tej samej gry per user
+        ordering = ['-created_at']    

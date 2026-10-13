@@ -1,10 +1,189 @@
-from django.shortcuts import render
-from django.views.generic import ListView
+from typing import Any
+from django.urls import reverse_lazy
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
+from django.db.models import Q, F
+from django.contrib.auth.mixins import LoginRequiredMixin
 
-from .models import Game
+from .models import Game, Genre, Platform, Review, GameFollow
+from .forms import CreateReviewForm
 
+SORT_OPTIONS ={
+    "title_a_z": "title",
+    "title_z_a": "-title",
+    "premiere_newest":F("release_date").desc(nulls_last=True),
+    "premiere_oldest":F("release_date").asc(nulls_last=True),
+    #...
+}
 
 class GameListView(ListView):
     model = Game
     template_name='games/list.html'
     context_object_name='games'
+
+    def get_queryset(self):
+        queryset = super().get_queryset().prefetch_related("platforms", "genres")
+        
+        query = self.request.GET.get("q", "").strip()
+        genre = self.request.GET.get("genre", "").strip()
+        platform = self.request.GET.get("platform", "").strip()
+        #? Sort:
+        sort = self.request.GET.get("sort", "").strip()
+
+        if query:
+            queryset = queryset.filter(
+                Q(title__icontains=query) |
+                Q(slug__icontains=query) 
+            )
+        if genre:
+            queryset = queryset.filter(
+                Q(genres__slug=genre)
+            )
+        if platform:
+            queryset = queryset.filter(
+                Q(platforms__slug=platform)
+            )
+
+        queryset = queryset.order_by(SORT_OPTIONS.get(sort, "title"))
+        
+        queryset = queryset.distinct()
+        return queryset
+        
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        query = self.request.GET.get("q", "").strip()
+        genre = self.request.GET.get("genre", "").strip()
+        platform = self.request.GET.get("platform", "").strip()
+        sort = self.request.GET.get("sort", "").strip()
+
+        context['q_value'] = query
+        context['genre_value'] = genre
+        context['platform_value'] = platform
+        context['sort_value'] = sort
+        context['genres'] = Genre.objects.order_by('name')
+        context['platforms'] = Platform.objects.order_by('name')
+        
+
+        return context 
+
+class GameDetailView(DetailView):
+    model = Game
+    template_name='games/detail.html'
+
+    slug_field='slug'
+    slug_url_kwarg='slug'
+    context_object_name='game'
+
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        
+        context['form'] = CreateReviewForm()
+        reviews = self.object.reviews.select_related("user").all()
+        context["reviews"] = reviews    
+        context['user_wrote_review'] = (
+            self.request.user.is_authenticated 
+            and reviews.filter(
+                user=self.request.user
+            ).exists()
+        )
+        if context['user_wrote_review']:
+            context['user_review'] = reviews.get(user=self.request.user)
+
+
+        context["user_follow"] = (
+            GameFollow.objects.filter(
+                user=self.request.user,
+                game=self.object
+            ).first()
+            if self.request.user.is_authenticated
+            else None
+        )
+        
+        context['avg_rating'] = self.object.average_rating()
+        return context
+    
+class CreateRatingView(LoginRequiredMixin, FormView):
+    template_name='games/detail.html'
+    form_class = CreateReviewForm
+
+    def get(self, request, *args, **kwargs):
+        return redirect("games:detail", slug=self.kwargs["slug"])
+
+    def form_valid(self, form):
+        slug = self.kwargs['slug']        
+        game = get_object_or_404(Game, slug=slug)
+        
+        _, created = Review.objects.get_or_create(
+            game=game,
+            user=self.request.user,
+            defaults={
+                "rating": form.cleaned_data["rating"],
+                "body": form.cleaned_data["body"],
+            }
+        )
+
+        if not created:
+            form.add_error(None, "Już oceniłeś tę grę.")
+            return self.form_invalid(form)
+        
+        return super().form_valid(form) 
+
+    def form_invalid(self, form):
+        form.instance.user = self.request.user
+       
+        slug = self.kwargs['slug']        
+        game = get_object_or_404(Game, slug=slug)
+        reviews = game.reviews.select_related("user").all()
+        context = {
+            "game": game,
+            "reviews": reviews,
+            "form": form,
+            "avg_rating": game.average_rating(),
+            "user_follow": GameFollow.objects.filter(user=self.request.user,game=game).first(),
+        }
+
+        return render(self.request, "games/detail.html", context)
+
+    def get_success_url(self):
+        slug = self.kwargs['slug']
+        return reverse_lazy("games:detail", kwargs={"slug": slug})
+
+class UpdateRatingView(LoginRequiredMixin, UpdateView):
+    model = Review
+    form_class = CreateReviewForm
+    template_name='games/review_update.html'
+
+    def get_queryset(self):
+        return Review.objects.filter(user=self.request.user)
+    
+    def get_success_url(self):
+        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})
+
+class DeleteRatingView(LoginRequiredMixin, DeleteView):
+    model = Review
+
+    def get_queryset(self):
+        return Review.objects.filter(user=self.request.user)
+
+    def get_success_url(self):
+        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})
+
+# =============== GAME FOLLOWING ===============
+
+class FollowGameView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        game = get_object_or_404(Game, slug=self.kwargs['slug'])
+        GameFollow.objects.get_or_create(
+            game=game,
+            user=request.user
+        )
+      
+        return redirect("games:detail", slug=game.slug)
+    
+class UnFollowGameView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        game_follow = get_object_or_404(GameFollow, user=request.user, pk=kwargs['pk'])
+        game_slug = game_follow.game.slug
+        game_follow.delete()
+      
+        return redirect("games:detail", slug=game_slug)

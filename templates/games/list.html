@@ -1,50 +1,108 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h1>Games</h1>
-<p>List of games available in the system.</p>
+  <h1>Games</h1>
+  <p>List of games available in the system.</p>
 
-{% if games %}
+  <form action="{% url 'games:list' %}" method="get">
+    <label for="game-query">Nazwa:</label>
+    <input type="text" id="game-query" name="q" value="{{ q_value }}" />
+
+    <label for="game-genre">Gatunek:</label>
+    <select id="game-genre" name="genre">
+      <option value="">Wszystkie gatunki</option>
+      {% for genre in genres %}
+        {% if genre.slug == genre_value %}
+          <option value="{{ genre.slug }}" selected>{{ genre.name }}</option>
+        {% else %}
+          <option value="{{ genre.slug }}">{{ genre.name }}</option>
+        {% endif %}
+      {% endfor %}
+    </select>
+
+    <label for="game-platform">Platforma:</label>
+    <select id="game-platform" name="platform">
+      <option value="">Wszystkie platformy</option>
+      {% for platform in platforms %}
+        {% if platform.slug == platform_value %}
+          <option value="{{ platform.slug }}" selected>{{ platform.name }}</option>
+        {% else %}
+          <option value="{{ platform.slug }}">{{ platform.name }}</option>
+        {% endif %}
+      {% endfor %}
+    </select>
+
+    <label for="sort-by">Sortowanie:</label>
+    <select id="sort-by" name="sort">
+      {% if sort_value == 'title_a_z' %}
+        <option value="title_a_z" selected>Tytuł A-Z</option>
+      {% else %}
+        <option value="title_a_z">Tytuł A-Z</option>
+      {% endif %}
+      {% if sort_value == 'title_z_a' %}
+        <option value="title_z_a" selected>Tytuł Z-A</option>
+      {% else %}
+        <option value="title_z_a">Tytuł Z-A</option>
+      {% endif %}
+      {% if sort_value == 'premiere_newest' %}
+        <option value="premiere_newest" selected>Premiera - najnowsze</option>
+      {% else %}
+        <option value="premiere_newest">Premiera - najnowsze</option>
+      {% endif %}
+      {% if sort_value == 'premiere_oldest' %}
+        <option value="premiere_oldest" selected>Premiera - najstarsze</option>
+      {% else %}
+        <option value="premiere_oldest">Premiera - najstarsze</option>
+      {% endif %}
+    </select>
+
+    <button type="submit">Szukaj</button>
+    {% if q_value or genre_value or platform_value or sort_value %}
+      <a href="{% url 'games:list' %}">Wyczyść filtry</a>
+    {% endif %}
+  </form>
+
+  {% if games %}
     <ul>
-        {% for game in games %}
-            <li>
-                {% if game.cover_image %}
-                    <img src="{{ game.cover_image.url }}" alt="{{ game.title }}">
-                {% endif %}
-                <h2>{{ game.title }}</h2>
-                <p>{{ game.slug }}</p>
-                {% if game.description %}
-                    <p>{{ game.description|truncatewords:25 }}</p>
-                {% endif %}
-                {% if game.release_date %}
-                    <p>Release date: {{ game.release_date }}</p>
-                {% endif %}
-                {% if game.developer %}
-                    <p>Developer: {{ game.developer }}</p>
-                {% endif %}
-                {% if game.publisher %}
-                    <p>Publisher: {{ game.publisher }}</p>
-                {% endif %}
-                {% if game.platforms.all %}
-                    <p>Platforms:</p>
-                    <ul>
-                        {% for platform in game.platforms.all %}
-                            <li>{{ platform.name }}</li>
-                        {% endfor %}
-                    </ul>
-                {% endif %}
-                {% if game.genres.all %}
-                    <p>Genres:</p>
-                    <ul>
-                        {% for genre in game.genres.all %}
-                            <li>{{ genre.name }}</li>
-                        {% endfor %}
-                    </ul>
-                {% endif %}
-            </li>
-        {% endfor %}
+      {% for game in games %}
+        <li>
+          {% if game.cover_image %}
+            <img src="{{ game.cover_image.url }}" alt="{{ game.title }}" />
+          {% endif %}
+          <h2><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></h2>
+          <p>{{ game.slug }}</p>
+          {% if game.description %}
+            <p>{{ game.description|truncatewords:25 }}</p>
+          {% endif %}
+          {% if game.release_date %}
+            <p>Release date: {{ game.release_date }}</p>
+          {% endif %}
+          {% if game.developer %}
+            <p>Developer: {{ game.developer }}</p>
+          {% endif %}
+          {% if game.publisher %}
+            <p>Publisher: {{ game.publisher }}</p>
+          {% endif %}
+          {% if game.platforms.all %}
+            <p>Platforms:</p>
+            <ul>
+              {% for platform in game.platforms.all %}
+                <li>{{ platform.name }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% if game.genres.all %}
+            <p>Genres:</p>
+            <ul>
+              {% for genre in game.genres.all %}
+                <li>{{ genre.name }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </li>
+      {% endfor %}
     </ul>
-{% else %}
+  {% else %}
     <p>No games available.</p>
-{% endif %}
+  {% endif %}
 {% endblock %}

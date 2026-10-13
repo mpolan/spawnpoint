@@ -53,16 +53,28 @@
     {% else %}
       <p>Gra nie posiada jeszcze ocen.</p>
     {% endif %}
+    {% if user_wrote_review %}
+      <hr />
+      <hr />
+      <h3>Twoja recenzja</h3>
+      <p>Ocena: {{ user_review.rating }}/5</p>
+      <p>{{ user_review.body }}</p>
+
+      <a href="{% url 'games:update-review' user_review.pk %}">Edytuj recenzję</a>
+      <hr />
+    {% endif %}
     <hr />
     {% for review in reviews %}
-      <p>{{ review.user.username }}</p>
-      <p>Ocena: {{ review.rating }}/5</p>
-      <p>{{ review.body }}</p>
-      <hr />
+      {% if not user_review == review %}
+        <p>{{ review.user.username }}</p>
+        <p>Ocena: {{ review.rating }}/5</p>
+        <p>{{ review.body }}</p>
+        <hr />
+      {% endif %}
     {% empty %}
       <p>Brak recenzji tej gry.</p>
     {% endfor %}
-    {% if user.is_authenticated and not user_wrote_review%}
+    {% if user.is_authenticated and not user_wrote_review %}
       <form action="{% url 'games:review' game.slug %}" method="post">
         {% csrf_token %}
         {{ form.as_p }}

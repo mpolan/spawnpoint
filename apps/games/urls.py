@@ -7,5 +7,6 @@ app_name = 'games'
 urlpatterns = [
     path('', views.GameListView.as_view(), name='list'),
     path('<slug:slug>/', views.GameDetailView.as_view(), name='detail'),
-    path('<slug:slug>/review', views.CreateRatingView.as_view(), name='review')
+    path('<slug:slug>/review', views.CreateRatingView.as_view(), name='review'),
+    path('review/<int:pk>/edit', views.UpdateRatingView.as_view(), name='update-review'),
 ]

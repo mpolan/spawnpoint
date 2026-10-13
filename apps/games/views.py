@@ -1,7 +1,7 @@
 from typing import Any
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.generic import ListView, DetailView, FormView
+from django.views.generic import ListView, DetailView, FormView, UpdateView
 from django.db.models import Q, F
 from django.contrib.auth.mixins import LoginRequiredMixin
 
@@ -79,13 +79,15 @@ class GameDetailView(DetailView):
         
         context['form'] = CreateReviewForm()
         reviews = self.object.reviews.select_related("user").all()
-        context["reviews"] = reviews
+        context["reviews"] = reviews    
         context['user_wrote_review'] = (
             self.request.user.is_authenticated 
             and reviews.filter(
                 user=self.request.user
             ).exists()
         )
+        if context['user_wrote_review']:
+            context['user_review'] = reviews.get(user=self.request.user)
         context['avg_rating'] = self.object.average_rating()
         return context
     
@@ -135,3 +137,14 @@ class CreateRatingView(LoginRequiredMixin, FormView):
     def get_success_url(self):
         slug = self.kwargs['slug']
         return reverse_lazy("games:detail", kwargs={"slug": slug})
+
+class UpdateRatingView(LoginRequiredMixin, UpdateView):
+    model = Review
+    form_class = CreateReviewForm
+    template_name='games/review_update.html'
+
+    def get_queryset(self):
+        return Review.objects.filter(user=self.request.user)
+    
+    def get_success_url(self):
+        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})

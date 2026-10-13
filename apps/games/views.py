@@ -1,11 +1,11 @@
 from typing import Any
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
 from django.db.models import Q, F
 from django.contrib.auth.mixins import LoginRequiredMixin
 
-from .models import Game, Genre, Platform, Review
+from .models import Game, Genre, Platform, Review, GameFollow
 from .forms import CreateReviewForm
 
 SORT_OPTIONS ={
@@ -88,10 +88,21 @@ class GameDetailView(DetailView):
         )
         if context['user_wrote_review']:
             context['user_review'] = reviews.get(user=self.request.user)
+
+
+        context['user_follows'] = (
+            self.request.user.is_authenticated 
+            and GameFollow.objects.filter(
+                user=self.request.user,
+                game=self.object
+            ).exists()
+        )
+        if context['user_follows']:
+            context['user_follow'] = GameFollow.objects.get(user=self.request.user)
+        
         context['avg_rating'] = self.object.average_rating()
         return context
     
-
 class CreateRatingView(LoginRequiredMixin, FormView):
     template_name='games/detail.html'
     form_class = CreateReviewForm
@@ -149,7 +160,6 @@ class UpdateRatingView(LoginRequiredMixin, UpdateView):
     def get_success_url(self):
         return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})
 
-
 class DeleteRatingView(LoginRequiredMixin, DeleteView):
     model = Review
 
@@ -158,3 +168,23 @@ class DeleteRatingView(LoginRequiredMixin, DeleteView):
 
     def get_success_url(self):
         return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})
+
+# =============== GAME FOLLOWING ===============
+
+class FollowGameView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        game = get_object_or_404(Game, slug=self.kwargs['slug'])
+        GameFollow.objects.get_or_create(
+            game=game,
+            user=request.user
+        )
+      
+        return redirect("games:detail", slug=game.slug)
+    
+class UnFollowGameView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        game_follow = get_object_or_404(GameFollow, user=request.user, pk=kwargs['pk'])
+        game_slug = game_follow.game.slug
+        game_follow.delete()
+      
+        return redirect("games:detail", slug=game_slug)

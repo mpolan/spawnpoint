@@ -31,3 +31,5 @@ Thumbs.db
 
 # Static (zbierane przez collectstatic)
 staticfiles/
+
+*.bak

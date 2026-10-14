@@ -17,7 +17,7 @@
         <li>
           <a href="{% url 'games:list' %}">Gry</a>
         </li>
-        <li>Wydarzenia</li>
+        <li><a href="{% url 'events:list' %}">Wydarzenia</a></li>
         <li>Aktualności</li>
       </ul>
       {% if user.is_authenticated %}

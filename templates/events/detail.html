@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <a href="{% url 'events:list' %}">← Wszystkie wydarzenia</a>
+
+  <h1>{{ event.title }}</h1>
+
+  <p>{{ event.description }}</p>
+  <p>Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</p></a>
+  <p>Kategoria: {{ event.get_category_display }}</p>
+  <p>Status: {{ event.get_status_display }}</p>
+  <p>Cykliczność: {{ event.get_recurrence_display }}</p>
+
+  {% if event.recurrence_description %}
+    <p>{{ event.recurrence_description }}</p>
+  {% endif %}
+
+  <h2>Powiązane gry</h2>
+  <ul>
+    {% for game in event.games.all %}
+      <a href="{% url "games:detail" game.slug %}"><li>{{ game.title }}</li></a>
+    {% empty %}
+      <li>Brak powiązanych gier.</li>
+    {% endfor %}
+  </ul>
+
+  <h2>Terminy wydarzenia</h2>
+
+  {% for occurrence in event.occurrences.all %}
+    <div>
+      <h3>Termin #{{ forloop.counter }}</h3>
+
+      <p>Początek: {{ occurrence.starts_at|date:'d.m.Y H:i' }}</p>
+      <p>Koniec: {{ occurrence.ends_at|date:'d.m.Y H:i' }}</p>
+
+      <p>Tryb: {{ occurrence.get_mode_display }}</p>
+      <p>Status: {{ occurrence.get_status_display }}</p>
+
+      {% if occurrence.location %}
+        <p>Lokalizacja: {{ occurrence.location }}</p>
+      {% endif %}
+
+      {% if occurrence.meeting_url %}
+        <p>
+          Link:
+          <a href="{{ occurrence.meeting_url }}">Dołącz do spotkania</a>
+        </p>
+      {% endif %}
+
+      <p>Limit miejsc:
+        {{ occurrence.capacity|default_if_none:'Bez limitu' }}</p>
+
+      <p>Cena: {{ occurrence.price }} PLN</p>
+
+      <hr />
+    </div>
+  {% empty %}
+    <p>Brak zaplanowanych terminów.</p>
+  {% endfor %}
+{% endblock %}

@@ -1,10 +1,11 @@
 from typing import Any
+from django.utils import timezone
+
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
-from django.db.models import Q, F
+from django.db.models import Q, F, Min
 from django.contrib.auth.mixins import LoginRequiredMixin
-
 from .models import Event, EventOccurrence, EventRegistration
 
 
@@ -14,7 +15,30 @@ class EventListView(ListView):
     context_object_name='events'
 
     def get_queryset(self):
-        return super().get_queryset().select_related("organizer")
+        queryset = super().get_queryset().select_related("organizer")
+        user = self.request.user
+
+        if user.is_staff:
+            pass  # Administrator widzi wszystkie wydarzenia
+
+        elif user.is_authenticated:
+            queryset = queryset.filter(
+                Q(status=Event.StatusType.PUBLISHED) |
+                Q(organizer=user),
+                occurrences__status=EventOccurrence.StatusType.SCHEDULED,
+                occurrences__starts_at__gte=timezone.now()
+            )
+
+        else:
+            queryset = queryset.filter(
+                status=Event.StatusType.PUBLISHED,
+                occurrences__status=EventOccurrence.StatusType.SCHEDULED,
+                occurrences__starts_at__gte=timezone.now()
+            )
+
+        return queryset.annotate(
+            nearest_start=Min("occurrences__starts_at")
+        ).order_by("nearest_start")
 
 class EventDetailView(DetailView):
     model = Event
@@ -25,4 +49,22 @@ class EventDetailView(DetailView):
     context_object_name='event'
 
     def get_queryset(self):
-        return super().get_queryset().select_related("organizer")
+        queryset = super().get_queryset().select_related(
+            "organizer"
+        ).prefetch_related("games", "occurrences")
+
+        user = self.request.user
+
+        if user.is_staff:
+            return queryset
+
+        elif user.is_authenticated:
+            return queryset.filter(
+                Q(status=Event.StatusType.PUBLISHED) |
+                Q(organizer=user)
+            )
+
+        else:
+            return queryset.filter(
+                status=Event.StatusType.PUBLISHED
+            )

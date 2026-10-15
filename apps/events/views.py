@@ -4,10 +4,11 @@ from django.utils import timezone
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
-from django.db.models import Q, F, Min
+from django.db.models import Q, F, Min, Prefetch
 from django.contrib.auth.mixins import LoginRequiredMixin
-from .models import Event, EventOccurrence, EventRegistration
 
+from .models import Event, EventOccurrence, EventRegistration
+from apps.games.models import Game
 
 class EventListView(ListView):
     model = Event
@@ -42,16 +43,25 @@ class EventListView(ListView):
 
 class EventDetailView(DetailView):
     model = Event
-    template_name='events/detail.html'
+    template_name = "events/detail.html"
+    context_object_name = "event"
 
-    slug_field='slug'
-    slug_url_kwarg='slug'
-    context_object_name='event'
+    slug_field = "slug"
+    slug_url_kwarg = "slug"
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related(
             "organizer"
-        ).prefetch_related("games", "occurrences")
+        ).prefetch_related(
+            Prefetch(
+                "games",
+                queryset=Game.objects.order_by("title")
+            ),
+            Prefetch(
+                "occurrences",
+                queryset=EventOccurrence.objects.order_by("starts_at")
+            )
+        )
 
         user = self.request.user
 
@@ -68,3 +78,7 @@ class EventDetailView(DetailView):
             return queryset.filter(
                 status=Event.StatusType.PUBLISHED
             )
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['now'] = timezone.now()
+        return context

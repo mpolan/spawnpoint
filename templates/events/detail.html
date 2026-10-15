@@ -28,6 +28,14 @@
 
   {% for occurrence in event.occurrences.all %}
     <div>
+      {% if occurrence.status == "CA" %}
+        <h3 style="color: red;">ANULOWANY</h3>
+      {% endif %}
+      {% if occurrence.ends_at < now%}
+        <h3 style="color: orange;">Event już się zakończył</h3>
+      {% elif occurrence.starts_at <= now%}
+        <h3 style="color: royalblue;">Event już wystartował</h3>
+      {% endif %}
       <h3>Termin #{{ forloop.counter }}</h3>
 
       <p>Początek: {{ occurrence.starts_at|date:'d.m.Y H:i' }}</p>

@@ -6,6 +6,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
 from django.db.models import Q, F, Min, Prefetch
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib import messages
+from django.db import transaction
 
 from .models import Event, EventOccurrence, EventRegistration
 from apps.games.models import Game
@@ -19,27 +21,35 @@ class EventListView(ListView):
         queryset = super().get_queryset().select_related("organizer")
         user = self.request.user
 
+        public_events = (
+            Q(status=Event.StatusType.PUBLISHED) &
+            Q(occurrences__status=EventOccurrence.StatusType.SCHEDULED) &
+            Q(occurrences__starts_at__gte=timezone.now())
+        )
+
         if user.is_staff:
             pass  # Administrator widzi wszystkie wydarzenia
 
         elif user.is_authenticated:
             queryset = queryset.filter(
-                Q(status=Event.StatusType.PUBLISHED) |
-                Q(organizer=user),
-                occurrences__status=EventOccurrence.StatusType.SCHEDULED,
-                occurrences__starts_at__gte=timezone.now()
+                Q(organizer=user) | public_events
             )
 
         else:
-            queryset = queryset.filter(
-                status=Event.StatusType.PUBLISHED,
-                occurrences__status=EventOccurrence.StatusType.SCHEDULED,
-                occurrences__starts_at__gte=timezone.now()
-            )
+            queryset = queryset.filter(public_events)
 
         return queryset.annotate(
-            nearest_start=Min("occurrences__starts_at")
-        ).order_by("nearest_start")
+            nearest_start=Min(
+                "occurrences__starts_at",
+                filter=Q(
+                    occurrences__status=EventOccurrence.StatusType.SCHEDULED,
+                    occurrences__starts_at__gte=timezone.now()
+                )
+            )
+        ).order_by(
+            F("nearest_start").asc(nulls_last=True),
+            "pk"
+        )
 
 class EventDetailView(DetailView):
     model = Event
@@ -98,28 +108,41 @@ class EventDetailView(DetailView):
 class EventRegistrationView(LoginRequiredMixin, View):
 
     def post(self, request, *args, **kwargs):
-        user = request.user
-        pk = kwargs['pk']
+        with transaction.atomic():
+            occurrence = get_object_or_404(
+                EventOccurrence.objects
+                .select_related('event')
+                .select_for_update(of=("self", )),
+                pk=kwargs['pk'],
+                status=EventOccurrence.StatusType.SCHEDULED,
+                starts_at__gte=timezone.now(),
+                event__status=Event.StatusType.PUBLISHED
+            
+            )
+            event_slug = occurrence.event.slug
 
-        event_occurence = get_object_or_404(
-            EventOccurrence, 
-            pk=pk,
-            status=EventOccurrence.StatusType.SCHEDULED,
-            starts_at__gte=timezone.now(),
-            event__status=Event.StatusType.PUBLISHED
-        )
-        event_slug = event_occurence.event.slug
+            registration = EventRegistration.objects.filter(
+                occurrence=occurrence,
+                user=request.user
+            ).first()
 
-        if event_occurence.is_full:
-            raise ValueError("Event is full")
+            if registration and registration.status == EventRegistration.StatusType.REGISTERED:
+                messages.info(request, "Jesteś już zapisany.")
 
-        registration, created = EventRegistration.objects.get_or_create(
-            occurrence=event_occurence,
-            user=user
-        )
-        if not created and registration.status==EventRegistration.StatusType.CANCELLED:
-            registration.status=EventRegistration.StatusType.REGISTERED
-            registration.save()
+            elif occurrence.is_full:
+                messages.error(request, "Brak wolnych miejsc.")
+
+            elif registration:
+                registration.status = EventRegistration.StatusType.REGISTERED
+                registration.save(update_fields=["status", "updated_at"])
+                messages.success(request, "Ponownie zapisano na wydarzenie.")
+
+            else:
+                EventRegistration.objects.create(
+                    occurrence=occurrence,
+                    user=request.user
+                )
+                messages.success(request, "Zapisano na wydarzenie.")
 
         return redirect("events:detail", slug=event_slug)
 
@@ -138,5 +161,6 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
         
         event_registration.status = EventRegistration.StatusType.CANCELLED
         event_registration.save()
+        messages.success(request, "Wypisano się z wydarzenia.")
 
         return redirect("events:detail", slug=event_slug)

@@ -109,7 +109,10 @@ class EventRegistrationView(LoginRequiredMixin, View):
             event__status=Event.StatusType.PUBLISHED
         )
         event_slug = event_occurence.event.slug
-        
+
+        if event_occurence.is_full:
+            raise ValueError("Event is full")
+
         registration, created = EventRegistration.objects.get_or_create(
             occurrence=event_occurence,
             user=user

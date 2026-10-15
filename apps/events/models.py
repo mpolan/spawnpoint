@@ -61,6 +61,21 @@ class EventOccurrence(models.Model):
     price = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     status = models.CharField(choices=StatusType.choices, default=StatusType.SCHEDULED, max_length=2)
 
+    @property
+    def available_slots(self) -> int|None:
+        if not self.capacity:
+            return None
+        
+        registered_count = self.registrations.filter(
+            status=EventRegistration.StatusType.REGISTERED
+        ).count()
+
+        return max(0, self.capacity - registered_count)
+
+    @property
+    def is_full(self) -> bool:
+        return self.available_slots == 0
+
     def clean(self):
         if self.mode == self.ModeType.ONLINE:
             if not self.meeting_url:

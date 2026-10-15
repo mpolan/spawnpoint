@@ -6,7 +6,7 @@
   <h1>{{ event.title }}</h1>
 
   <p>{{ event.description }}</p>
-  <p>Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</p></a>
+  <p>Organizator:</p><a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a>
   <p>Kategoria: {{ event.get_category_display }}</p>
   <p>Status: {{ event.get_status_display }}</p>
   <p>Cykliczność: {{ event.get_recurrence_display }}</p>
@@ -18,7 +18,7 @@
   <h2>Powiązane gry</h2>
   <ul>
     {% for game in event.games.all %}
-      <a href="{% url "games:detail" game.slug %}"><li>{{ game.title }}</li></a>
+      <a href="{% url 'games:detail' game.slug %}"><li>{{ game.title }}</li></a>
     {% empty %}
       <li>Brak powiązanych gier.</li>
     {% endfor %}
@@ -28,12 +28,12 @@
 
   {% for occurrence in event.occurrences.all %}
     <div>
-      {% if occurrence.status == "CA" %}
+      {% if occurrence.status == 'CA' %}
         <h3 style="color: red;">ANULOWANY</h3>
       {% endif %}
-      {% if occurrence.ends_at < now%}
+      {% if occurrence.ends_at < now %}
         <h3 style="color: orange;">Event już się zakończył</h3>
-      {% elif occurrence.starts_at <= now%}
+      {% elif occurrence.starts_at <= now %}
         <h3 style="color: royalblue;">Event już wystartował</h3>
       {% endif %}
       <h3>Termin #{{ forloop.counter }}</h3>
@@ -59,6 +59,18 @@
         {{ occurrence.capacity|default_if_none:'Bez limitu' }}</p>
 
       <p>Cena: {{ occurrence.price }} PLN</p>
+
+      {% if occurrence.pk in registered_occurrences_ids %}
+        <form action="{% url 'events:unregister' occurrence.pk %}" method="post">
+          {% csrf_token %}
+          <button type="submit">Wypisz się</button>
+        </form>
+      {% else %}
+        <form action="{% url 'events:register' occurrence.pk %}" method="post">
+          {% csrf_token %}
+          <button type="submit">Zapisz się</button>
+        </form>
+      {% endif %}
 
       <hr />
     </div>

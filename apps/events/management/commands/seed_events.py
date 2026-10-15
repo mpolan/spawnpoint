@@ -15,16 +15,6 @@ from apps.games.models import Game
 
 User = get_user_model()
 
-DEMO_PASSWORD = "sp_demo_password"
-
-DEMO_USERS = {
-    "sp_demo_anna": "Anna",
-    "sp_demo_kuba": "Kuba",
-    "sp_demo_ola": "Ola",
-    "sp_demo_adam": "Adam",
-}
-
-
 def slot(
     days,
     hour,
@@ -53,7 +43,7 @@ EVENTS_DATA = [
     {
         "title": "Cyberpunk 2077 - wspólne kontrakty",
         "description": "Cotygodniowe wspólne sesje dla fanów Cyberpunka.",
-        "organizer": "sp_demo_anna",
+        "organizer": "anna",
         "games": ["cyberpunk-2077"],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.WEEKLY,
@@ -61,11 +51,11 @@ EVENTS_DATA = [
         "status": Event.StatusType.PUBLISHED,
         "occurrences": [
             slot(2, 20, capacity=6, registrations={
-                "sp_demo_kuba": EventRegistration.StatusType.REGISTERED,
-                "sp_demo_ola": EventRegistration.StatusType.REGISTERED,
+                "michal": EventRegistration.StatusType.REGISTERED,
+                "ola": EventRegistration.StatusType.REGISTERED,
             }),
             slot(9, 20, capacity=6, registrations={
-                "sp_demo_adam": EventRegistration.StatusType.REGISTERED,
+                "adam": EventRegistration.StatusType.REGISTERED,
             }),
             slot(16, 20, capacity=6),
         ],
@@ -73,7 +63,7 @@ EVENTS_DATA = [
     {
         "title": "Wieczór indie - Hollow Knight i Hades",
         "description": "Spotkania dla fanów niezależnych gier.",
-        "organizer": "sp_demo_kuba",
+        "organizer": "kuba",
         "games": ["hollow-knight", "hades"],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.WEEKLY,
@@ -81,7 +71,7 @@ EVENTS_DATA = [
         "status": Event.StatusType.PUBLISHED,
         "occurrences": [
             slot(1, 19, registrations={
-                "sp_demo_anna": EventRegistration.StatusType.REGISTERED,
+                "michal": EventRegistration.StatusType.REGISTERED,
             }),
             slot(8, 19),
         ],
@@ -89,7 +79,7 @@ EVENTS_DATA = [
     {
         "title": "DOOM Eternal - turniej LAN Białystok",
         "description": "Stacjonarny turniej z ograniczoną liczbą miejsc.",
-        "organizer": "sp_demo_anna",
+        "organizer": "anna",
         "games": ["doom-eternal"],
         "category": Event.CategoryType.SPECIAL,
         "recurrence": Event.RecurrenceType.NONE,
@@ -103,8 +93,8 @@ EVENTS_DATA = [
                 price="35.00",
                 location="Białystok, ul. Lipowa 1",
                 registrations={
-                    "sp_demo_kuba": EventRegistration.StatusType.REGISTERED,
-                    "sp_demo_ola": EventRegistration.StatusType.REGISTERED,
+                    "kuba": EventRegistration.StatusType.REGISTERED,
+                    "ola": EventRegistration.StatusType.REGISTERED,
                 },
             ),
         ],
@@ -112,7 +102,7 @@ EVENTS_DATA = [
     {
         "title": "Elden Ring - weekendowe wyprawy",
         "description": "Wspólne eksplorowanie świata Elden Ring.",
-        "organizer": "sp_demo_ola",
+        "organizer": "ola",
         "games": ["elden-ring"],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.CUSTOM,
@@ -120,8 +110,8 @@ EVENTS_DATA = [
         "status": Event.StatusType.PUBLISHED,
         "occurrences": [
             slot(3, 19, duration=3, capacity=4, registrations={
-                "sp_demo_anna": EventRegistration.StatusType.REGISTERED,
-                "sp_demo_adam": EventRegistration.StatusType.CANCELLED,
+                "anna": EventRegistration.StatusType.REGISTERED,
+                "michal": EventRegistration.StatusType.CANCELLED,
             }),
             slot(17, 19, duration=3, capacity=4),
         ],
@@ -129,7 +119,7 @@ EVENTS_DATA = [
     {
         "title": "Civilization VI - liga strategów",
         "description": "Regularne rozgrywki strategiczne.",
-        "organizer": "sp_demo_kuba",
+        "organizer": "kuba",
         "games": ["sid-meiers-civilization-vi"],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.MONTHLY,
@@ -137,7 +127,7 @@ EVENTS_DATA = [
         "status": Event.StatusType.PUBLISHED,
         "occurrences": [
             slot(6, 18, duration=4, capacity=8, registrations={
-                "sp_demo_anna": EventRegistration.StatusType.REGISTERED,
+                "anna": EventRegistration.StatusType.REGISTERED,
             }),
             slot(
                 36, 18, duration=4, capacity=8,
@@ -148,7 +138,7 @@ EVENTS_DATA = [
     {
         "title": "Spotkanie społeczności SpawnPoint",
         "description": "Spotkanie integracyjne społeczności graczy.",
-        "organizer": "sp_demo_adam",
+        "organizer": "michal",
         "games": [],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.NONE,
@@ -160,7 +150,7 @@ EVENTS_DATA = [
                 mode=EventOccurrence.ModeType.IN_PERSON,
                 location="Warszawa, ul. Marszałkowska 1",
                 registrations={
-                    "sp_demo_ola": EventRegistration.StatusType.REGISTERED,
+                    "ola": EventRegistration.StatusType.REGISTERED,
                 },
             ),
         ],
@@ -168,7 +158,7 @@ EVENTS_DATA = [
     {
         "title": "Kooperacyjny maraton It Takes Two",
         "description": "Specjalny wieczór wspólnej rozgrywki.",
-        "organizer": "sp_demo_ola",
+        "organizer": "ola",
         "games": ["it-takes-two"],
         "category": Event.CategoryType.SPECIAL,
         "recurrence": Event.RecurrenceType.NONE,
@@ -178,8 +168,8 @@ EVENTS_DATA = [
             slot(
                 11, 18, duration=4, capacity=8, price="10.00",
                 registrations={
-                    "sp_demo_anna": EventRegistration.StatusType.REGISTERED,
-                    "sp_demo_kuba": EventRegistration.StatusType.REGISTERED,
+                    "anna": EventRegistration.StatusType.REGISTERED,
+                    "kuba": EventRegistration.StatusType.REGISTERED,
                 },
             ),
         ],
@@ -187,7 +177,7 @@ EVENTS_DATA = [
     {
         "title": "Stardew Valley - archiwalne spotkanie",
         "description": "Zakończone spotkanie społeczności.",
-        "organizer": "sp_demo_anna",
+        "organizer": "anna",
         "games": ["stardew-valley"],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.NONE,
@@ -195,14 +185,14 @@ EVENTS_DATA = [
         "status": Event.StatusType.PUBLISHED,
         "occurrences": [
             slot(-8, 18, registrations={
-                "sp_demo_kuba": EventRegistration.StatusType.REGISTERED,
+                "kuba": EventRegistration.StatusType.REGISTERED,
             }),
         ],
     },
     {
         "title": "Baldur's Gate 3 - projekt turnieju",
         "description": "Wydarzenie w przygotowaniu. Brak terminów.",
-        "organizer": "sp_demo_ola",
+        "organizer": "michal",
         "games": ["baldurs-gate-3"],
         "category": Event.CategoryType.SPECIAL,
         "recurrence": Event.RecurrenceType.NONE,
@@ -240,21 +230,34 @@ def seed_data():
             + ". Uruchom najpierw python manage.py seed_games."
         )
 
+
+
     # ============== USERS ==============
 
-    users = {}
+    required_usernames = {
+        data["organizer"]
+        for data in EVENTS_DATA
+    }
 
-    for username, display_name in DEMO_USERS.items():
-        user, created = User.objects.get_or_create(
-            username=username,
-            defaults={"display_name": display_name},
+    for data in EVENTS_DATA:
+        for occurrence_data in data["occurrences"]:
+            required_usernames.update(
+                occurrence_data["registrations"].keys()
+            )
+
+    users = User.objects.in_bulk(
+        required_usernames,
+        field_name="username"
+    )
+
+    missing_users = required_usernames - set(users)
+
+    if missing_users:
+        raise CommandError(
+            "Brak użytkowników: "
+            + ", ".join(sorted(missing_users))
+            + ". Uruchom najpierw python manage.py seed_accounts."
         )
-
-        if created:
-            user.set_password(DEMO_PASSWORD)
-            user.save(update_fields=["password"])
-
-        users[username] = user
 
     # ============== EVENTS ==============
 

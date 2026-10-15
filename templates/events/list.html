@@ -3,7 +3,9 @@
 
 {% block content %}
 <h1>Wydarzenia</h1>
-
+{% if user_is_organizer %}
+<a href="{% url 'events:create-event' %}">Dodaj Event</a>
+{% endif %}
 {% for event in events %}
   <div>
     <h2>

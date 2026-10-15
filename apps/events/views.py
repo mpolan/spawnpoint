@@ -8,8 +8,10 @@ from django.db.models import Q, F, Min, Prefetch
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.db import transaction
+from django.utils.text import slugify
 
 from .models import Event, EventOccurrence, EventRegistration
+from .forms import CreateEventForm
 from apps.games.models import Game
 
 class EventListView(ListView):
@@ -50,6 +52,11 @@ class EventListView(ListView):
             F("nearest_start").asc(nulls_last=True),
             "pk"
         )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['user_is_organizer'] = self.request.user.groups.filter(name='Organizers').exists() or self.request.user.is_staff
+        return context
 
 class EventDetailView(DetailView):
     model = Event
@@ -92,6 +99,7 @@ class EventDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         context['now'] = timezone.now()
 
+        context['user_is_organizer'] = self.request.user.groups.filter(name='Organizers').exists() or self.request.user.is_staff
         context['registered_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(
@@ -164,3 +172,53 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
         messages.success(request, "Wypisano się z wydarzenia.")
 
         return redirect("events:detail", slug=event_slug)
+
+
+## ================ ORGANIZERS: ================
+class EventCreateView(FormView):
+    template_name='events/create_event.html'
+    form_class = CreateEventForm
+    success_url = reverse_lazy("events:list")
+    def form_valid(self, form):
+        selected_games = form.cleaned_data.pop('games')
+        event, created = Event.objects.get_or_create(
+            organizer=self.request.user,
+            slug=slugify(form.cleaned_data["title"]),
+            defaults={
+                "title": form.cleaned_data['title'],
+                "description": form.cleaned_data['description'],
+                "category": form.cleaned_data['category'],
+                "recurrence": form.cleaned_data['recurrence'],
+                "recurrence_description": form.cleaned_data['recurrence_description'],
+                "status": form.cleaned_data['status'],
+            }
+        )
+        if not created:
+            form.add_error(None, "Już swtorzyłeś ten Event")
+            return self.form_invalid(form)
+
+        event.games.set(selected_games)
+            
+        return super().form_valid(form)
+
+class EventUpdateView(LoginRequiredMixin, UpdateView):
+    model = Event
+    form_class = CreateEventForm
+    template_name='events/event_update.html'
+
+    def get_queryset(self):
+        return Event.objects.filter(organizer=self.request.user)
+    
+    def get_success_url(self):
+        return reverse_lazy("events:detail", kwargs={"slug": self.object.slug})
+
+class EventDeleteView(LoginRequiredMixin, DeleteView):
+    model = Event
+    template_name='confirm_delete.html'
+
+    def get_queryset(self):
+        return Event.objects.filter(organizer=self.request.user)
+
+    def get_success_url(self):
+        return reverse_lazy("events:list")    
+        

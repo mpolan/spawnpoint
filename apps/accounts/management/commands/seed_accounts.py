@@ -1,6 +1,7 @@
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
@@ -91,6 +92,8 @@ def seed_admin():
 
 
 def seed_users():
+    Group.objects.get_or_create(name="Organizers")
+    organizers = Group.objects.get(name="Organizers")
     users = {}
     created_count = 0
 
@@ -108,6 +111,8 @@ def seed_users():
             user.set_password(DEMO_PASSWORD)
             user.save(update_fields=["password"])
             created_count += 1
+            if username in ["michal", 'anna', 'kuba', 'ola']:
+                user.groups.add(organizers)
 
         users[username] = user
 

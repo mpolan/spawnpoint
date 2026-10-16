@@ -382,20 +382,22 @@ class CancelEventCoOrganizerView(LoginRequiredMixin, View):
 class RemoveEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         try:
-            is_query = EventCoOrganizer.objects.filter(
-                sender=request.user,
-                pk=kwargs["inv_id"]
-            ).exists()
-            remove_event_coorganizer(request.user, kwargs["inv_id"])
-        except EventCoOrganizerError as e:
-            messages.error(request, str(e)) 
-        if is_query:
-            query =  EventCoOrganizer.objects.filter(
-                sender=request.user,
+            invitation = get_object_or_404(
+                EventCoOrganizer.objects.select_related("event"), 
                 pk=kwargs["inv_id"]
             )
-            slug = query.event.slug
-            messages.success(request, "Co-organizer removed")
-            return redirect("events:coorganizers", slug)
-        messages.success(request, "Pomyślnie zrezygnowałeś")
-        return redirect("events:coorganizer-dashboard")
+
+            is_organizer = (invitation.event.organizer_id == request.user.pk) or request.user.is_staff
+            slug = invitation.event.slug
+            remove_event_coorganizer(request.user, kwargs["inv_id"])
+
+            if is_organizer:
+                messages.success(request, "Co-organizer removed")
+                return redirect("events:coorganizers", slug)
+            
+            messages.success(request, "Pomyślnie zrezygnowałeś")
+            return redirect("events:coorganizer-dashboard")
+        
+        except EventCoOrganizerError as e:
+            messages.error(request, str(e))
+            return redirect("events:coorganizer-dashboard")

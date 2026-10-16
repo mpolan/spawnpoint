@@ -91,11 +91,11 @@
 
         {% if invitation.event.status == 'PU' %}
           <a href="{% url 'events:detail' invitation.event.slug %}">Zobacz wydarzenie</a>
-          <form action="{% url 'events:coorganizer-remove' invitation.pk %}" method="post">
-            {% csrf_token %}
-            <button type="submit">Zrezugnuj</button>
-          </form>
         {% endif %}
+        <form action="{% url 'events:coorganizer-remove' invitation.pk %}" method="post">
+          {% csrf_token %}
+          <button type="submit">Zrezugnuj</button>
+        </form>
 
         <hr />
       </div>

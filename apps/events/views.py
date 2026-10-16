@@ -1,6 +1,6 @@
 from typing import Any
+from uuid import uuid4
 from django.utils import timezone
-
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
@@ -51,11 +51,16 @@ class EventListView(ListView):
         ).order_by(
             F("nearest_start").asc(nulls_last=True),
             "pk"
-        )
+        ).distinct()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['user_is_organizer'] = self.request.user.groups.filter(name='Organizers').exists() or self.request.user.is_staff
+        user = self.request.user
+        context['user_is_organizer'] = (
+            user.is_staff
+            or user.groups.filter(name='Organizers').exists() 
+        )
+
         return context
 
 class EventDetailView(DetailView):
@@ -195,24 +200,18 @@ class EventCreateView(OrganizerRequiredMixin, FormView):
     form_class = CreateEventForm
     success_url = reverse_lazy("events:list")
     def form_valid(self, form):
-        selected_games = form.cleaned_data.pop('games')
-        event, created = Event.objects.get_or_create(
-            organizer=self.request.user,
-            slug=slugify(form.cleaned_data["title"]),
-            status=Event.StatusType.DRAFT,
-            defaults={
-                "title": form.cleaned_data['title'],
-                "description": form.cleaned_data['description'],
-                "category": form.cleaned_data['category'],
-                "recurrence": form.cleaned_data['recurrence'],
-                "recurrence_description": form.cleaned_data['recurrence_description'],
-            }
-        )
-        if not created:
-            form.add_error(None, "Już swtorzyłeś ten Event")
-            return self.form_invalid(form)
+        event = form.save(commit=False)
 
-        event.games.set(selected_games)
+        event.organizer = self.request.user
+        event.status = Event.StatusType.DRAFT
+
+        base_slug = slugify(event.title) or "event"
+        suffix = uuid4().hex[:12]
+
+        event.slug = f"{base_slug[:37]}-{suffix}"
+
+        event.save()
+        form.save_m2m()
             
         return super().form_valid(form)
 
@@ -222,6 +221,8 @@ class EventUpdateView(OrganizerRequiredMixin, UpdateView):
     template_name='events/event_update.html'
 
     def get_queryset(self):
+        if self.request.user.is_staff:
+            return Event.objects.filter()
         return Event.objects.filter(organizer=self.request.user)
     
     def get_success_url(self):
@@ -232,6 +233,8 @@ class EventDeleteView(OrganizerRequiredMixin, DeleteView):
     template_name='confirm_delete.html'
 
     def get_queryset(self):
+        if self.request.user.is_staff:
+            return Event.objects.filter()
         return Event.objects.filter(organizer=self.request.user)
 
     def get_success_url(self):

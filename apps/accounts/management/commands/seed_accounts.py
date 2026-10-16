@@ -154,8 +154,10 @@ def seed_organizers(users):
 
     group.permissions.set(permissions)
 
-    for username in ORGANIZER_USERNAMES:
-        users[username].groups.add(group)
+    group.user_set.set([
+        users[username]
+        for username in ORGANIZER_USERNAMES
+    ])
 
 def seed_friend_requests(users):
     created_count = 0

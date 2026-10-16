@@ -128,3 +128,36 @@ class EventRegistration(models.Model):
                 name="one_user_per_occurrence"
             )
         ]
+
+class EventCoOrganizer(models.Model):
+    
+    class InvitationStatus(models.TextChoices):
+        PENDING = "PN", _("Wysłano")
+        ACCEPTED = "AC", _("Zaakceptowano")
+        DECLINED = "DC", _("Odrzucono")
+        CANCELLED = "CA", _("Anulowano")
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='coorganizer_invitations')
+
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_coorganizer_requests")
+    receiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_coorganizer_requests")
+    status = models.CharField(choices=InvitationStatus.choices, default=InvitationStatus.PENDING, max_length=2)
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.event.title}: {self.sender} -> {self.receiver}"
+    
+    class Meta:
+        constraints = [
+            CheckConstraint(
+                condition=~Q(sender=F("receiver")),
+                name='coorganizer__sender_is_not_receiver'
+            ),
+            UniqueConstraint(
+                fields=['event', 'receiver'],
+                name="unique_event_coorganizer"
+            )
+        ]
+    

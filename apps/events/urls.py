@@ -10,7 +10,8 @@ urlpatterns = [
     path('invitations/<int:inv_id>/accept/', views.AcceptEventCoOrganizerView.as_view(), name='coorganizer-accept'),
     path('invitations/<int:inv_id>/decline/', views.DeclineEventCoOrganizerView.as_view(), name='coorganizer-decline'),
     path('invitations/<int:inv_id>/cancel/', views.CancelEventCoOrganizerView.as_view(), name='coorganizer-cancel'),
-    
+    path('invitations/<int:inv_id>/remove/', views.RemoveEventCoOrganizerView.as_view(), name='coorganizer-remove'),
+
     path('<int:pk>/delete/', views.EventDeleteView.as_view(), name='delete-event'),
     path('<int:pk>/update/', views.EventUpdateView.as_view(), name='update-event'),
     path('<slug:slug>/coorganizers/manage/', views.EventCoOrganizerManageView.as_view(), name='coorganizers'),

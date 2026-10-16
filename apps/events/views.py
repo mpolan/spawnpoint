@@ -337,9 +337,14 @@ class EventCoOrganizerDashboardView(LoginRequiredMixin, ListView):
             receiver=self.request.user,
             status=EventCoOrganizer.InvitationStatus.ACCEPTED
         )
+        
         context['sent_requests'] = EventCoOrganizer.objects.filter(
             sender=self.request.user,
             status=EventCoOrganizer.InvitationStatus.PENDING
+        )
+
+        context['my_events'] = Event.objects.filter(
+            organizer=self.request.user,
         )
 
         return context
@@ -374,4 +379,23 @@ class CancelEventCoOrganizerView(LoginRequiredMixin, View):
 
         return redirect("events:coorganizer-dashboard")
 
-# class RemoveFriendView(LoginRequiredMixin, View):
+class RemoveEventCoOrganizerView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        try:
+            is_query = EventCoOrganizer.objects.filter(
+                sender=request.user,
+                pk=kwargs["inv_id"]
+            ).exists()
+            remove_event_coorganizer(request.user, kwargs["inv_id"])
+        except EventCoOrganizerError as e:
+            messages.error(request, str(e)) 
+        if is_query:
+            query =  EventCoOrganizer.objects.filter(
+                sender=request.user,
+                pk=kwargs["inv_id"]
+            )
+            slug = query.event.slug
+            messages.success(request, "Co-organizer removed")
+            return redirect("events:coorganizers", slug)
+        messages.success(request, "Pomyślnie zrezygnowałeś")
+        return redirect("events:coorganizer-dashboard")

@@ -57,7 +57,10 @@
         <li>
           <a href="{% url 'accounts:detail' invitation.receiver.username %}">{{ invitation.receiver.get_display_name }}</a>
 
-          (@{{ invitation.receiver.username }}) — Zaakceptowano
+          (@{{ invitation.receiver.username }})<form action="{% url 'events:coorganizer-remove' invitation.pk %}" method="post">
+            {% csrf_token %}
+            <button type="submit">Usuń</button>
+          </form>
         </li>
       {% empty %}
         <li>Brak współorganizatorów.</li>

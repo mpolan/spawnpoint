@@ -1,0 +1,55 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+  <a href="{% url 'events:list' %}">← Powrót do wydarzeń</a>
+
+  <h1>Zaproszenia do współorganizowania</h1>
+
+  <section>
+    <h2>Oczekujące zaproszenia</h2>
+
+    {% for invitation in invitations %}
+      <div>
+        <h3>
+          <a href="{% url 'events:detail' invitation.event.slug %}">
+            {{ invitation.event.title }}
+          </a>
+        </h3>
+
+        <p>
+          Zapraszający:
+          <a href="{% url 'accounts:detail' invitation.sender.username %}">
+            {{ invitation.sender.get_display_name }}
+          </a>
+          (@{{ invitation.sender.username }})
+        </p>
+
+        <p>
+          Data zaproszenia:
+          {{ invitation.updated_at|date:'d.m.Y H:i' }}
+        </p>
+
+        <form
+          method="post"
+          action="{% url 'events:invitation-accept' invitation.pk %}"
+        >
+          {% csrf_token %}
+          <button type="submit">Akceptuj</button>
+        </form>
+
+        <form
+          method="post"
+          action="{% url 'events:invitation-decline' invitation.pk %}"
+        >
+          {% csrf_token %}
+          <button type="submit">Odrzuć</button>
+        </form>
+
+        <hr />
+      </div>
+    {% empty %}
+      <p>Nie masz żadnych oczekujących zaproszeń.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

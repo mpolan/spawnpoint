@@ -3,16 +3,18 @@ from uuid import uuid4
 from django.utils import timezone
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View, TemplateView
 from django.db.models import Q, F, Min, Prefetch
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
 from django.db import transaction
 from django.utils.text import slugify
 
-from .models import Event, EventOccurrence, EventRegistration
-from .forms import CreateEventForm
+from apps.accounts.models import User
 from apps.games.models import Game
+from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
+from .forms import CreateEventForm
+from .services import EventCoOrganizerError, send_event_coorganizer_request, accept_event_coorganizer_request, decline_event_coorganizer_request, cancel_event_coorganizer_request, remove_event_coorganizer
 
 class EventListView(ListView):
     model = Event
@@ -121,7 +123,6 @@ class EventDetailView(DetailView):
 
         return context
 
-
 class EventRegistrationView(LoginRequiredMixin, View):
 
     def post(self, request, *args, **kwargs):
@@ -182,7 +183,7 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
 
         return redirect("events:detail", slug=event_slug)
 
-## ================ ORGANIZERS: ================
+## ================================ ORGANIZERS: ================================
 
 class OrganizerRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
 
@@ -193,8 +194,7 @@ class OrganizerRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
             user.is_staff
             or user.groups.filter(name="Organizers").exists()
         )
-
-    
+   
 class EventCreateView(OrganizerRequiredMixin, FormView):
     template_name='events/create_event.html'
     form_class = CreateEventForm
@@ -239,4 +239,113 @@ class EventDeleteView(OrganizerRequiredMixin, DeleteView):
 
     def get_success_url(self):
         return reverse_lazy("events:list")    
+
+
+##* ================================ EVENT CO-ORGANIZER: ================================
+
+class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
+    model = Event
+    template_name='events/coorganizers.html'
+    context_object_name = "event"
+    # slug_field = "slug"
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return Event.objects.all()
+
+        return Event.objects.filter(organizer=user)
+    
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+
+        event = self.object
+        query = self.request.GET.get("q", "").strip()
+
+        invitations = EventCoOrganizer.objects.filter(
+            event=self.object,
+        ).select_related("sender", "receiver")
+
+        context['coorganizers'] = invitations.filter(
+            status=EventCoOrganizer.InvitationStatus.ACCEPTED
+        )
+
+        context['sent_requests'] = invitations.filter(
+            status=EventCoOrganizer.InvitationStatus.PENDING            
+        )
+
+        #? Wyszukiwarka użytkowników
+        users = User.objects.none()
+
+        if query:
+            excluded_users = invitations.filter(
+                status__in=[
+                    EventCoOrganizer.InvitationStatus.PENDING,
+                    EventCoOrganizer.InvitationStatus.ACCEPTED,
+                ]
+            ).values_list('receiver_id', flat=True)
+
+            users = (
+                User.objects.filter(
+                    Q(username__icontains=query) |
+                    Q(display_name__icontains=query)
+                )
+                .exclude(pk=event.organizer_id)
+                .exclude(pk=self.request.user.pk)
+                .exclude(pk__in=excluded_users)
+                .order_by("username")[:20]
+            )
+
+        context['profile_users'] = users
+        context['q_value'] = query
+
+        return context
+    
+class SendEventCoOrganizerRequestView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        slug = kwargs['slug']
+        event = get_object_or_404(Event, slug=slug)
+        username = (request.POST.get("username") or "").strip()
+        try:
+            if not username:
+                raise EventCoOrganizerError("Podaj nazwę użytkownika.")
+            
+            send_event_coorganizer_request(event, request.user, username)
+            messages.success(request, "Invitation has been sent")
         
+        except EventCoOrganizerError as e:
+            messages.error(request, str(e)) 
+        
+        return redirect("events:coorganizers", slug=slug)
+    
+# class AcceptEventCoOrganizerView(LoginRequiredMixin, View):
+#     def post(self, request, inv_id):
+#         try:
+#             accept_friend_request(request.user, inv_id)
+#             messages.success(request, "Invitation accepted")
+#         except EventCoOrganizerError as e:
+#             messages.error(request, str(e)) 
+
+#         return redirect("accounts:friends_dashboard")
+    
+# class DeclineEventCoOrganizerView(LoginRequiredMixin, View):
+#     def post(self, request, inv_id):
+#         try:
+#             decline_friend_request(request.user, inv_id)
+#             messages.success(request, "Invitation declined")
+#         except EventCoOrganizerError as e:
+#             messages.error(request, str(e)) 
+
+#         return redirect("accounts:friends_dashboard")
+
+# class CancelEventCoOrganizerView(LoginRequiredMixin, View):
+#     def post(self, request, inv_id):
+#         try:
+#             cancel_friend_request(request.user, inv_id)
+#             messages.success(request, "Invitation cancelled")
+#         except EventCoOrganizerError as e:
+#             messages.error(request, str(e)) 
+
+#         return redirect("accounts:friends_dashboard")
+
+# class RemoveFriendView(LoginRequiredMixin, View):

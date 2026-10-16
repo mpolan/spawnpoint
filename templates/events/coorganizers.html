@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <a href="{% url 'events:detail' event.slug %}">← Powrót do wydarzenia</a>
+
+  <h1>Zarządzaj współorganizatorami</h1>
+  <h2>{{ event.title }}</h2>
+
+  <p>
+    Główny organizator:
+    <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a>
+  </p>
+
+  <hr />
+
+  <section>
+    <h2>Dodaj współorganizatora</h2>
+
+    <form method="get" action="{% url 'events:coorganizers' event.slug %}">
+      <label for="q">Wyszukaj użytkownika:</label>
+
+      <input type="search" id="q" name="q" value="{{ q_value }}" placeholder="Username lub nazwa" />
+
+      <button type="submit">Szukaj</button>
+    </form>
+
+    {% if q_value %}
+      <h3>Wyniki wyszukiwania</h3>
+
+      <ul>
+        {% for profile_user in profile_users %}
+          <li>
+            <a href="{% url 'accounts:detail' profile_user.username %}">{{ profile_user.get_display_name }}</a>
+
+            (@{{ profile_user.username }})<form method="post" action="{% url 'events:coorganizer-invite' event.slug %}">
+              {% csrf_token %}
+
+              <input type="hidden" name="username" value="{{ profile_user.username }}" />
+
+              <button type="submit">Zaproś</button>
+            </form>
+          </li>
+        {% empty %}
+          <li>Nie znaleziono użytkowników.</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <hr />
+
+  <section>
+    <h2>Aktywni współorganizatorzy</h2>
+
+    <ul>
+      {% for invitation in coorganizers %}
+        <li>
+          <a href="{% url 'accounts:detail' invitation.receiver.username %}">{{ invitation.receiver.get_display_name }}</a>
+
+          (@{{ invitation.receiver.username }}) — Zaakceptowano
+        </li>
+      {% empty %}
+        <li>Brak współorganizatorów.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <hr />
+
+  <section>
+    <h2>Oczekujące zaproszenia</h2>
+
+    <ul>
+      {% for invitation in sent_requests %}
+        <li>
+          <a href="{% url 'accounts:detail' invitation.receiver.username %}">{{ invitation.receiver.get_display_name }}</a>
+
+          (@{{ invitation.receiver.username }})
+
+          — Oczekuje na odpowiedź
+
+          <small>Wysłano: {{ invitation.updated_at|date:'d.m.Y H:i' }}</small>
+        </li>
+      {% empty %}
+        <li>Brak oczekujących zaproszeń.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

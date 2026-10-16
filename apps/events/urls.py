@@ -8,6 +8,9 @@ urlpatterns = [
     path('event/create/', views.EventCreateView.as_view(), name='create-event'),
     path('event/<int:pk>/delete/', views.EventDeleteView.as_view(), name='delete-event'),
     path('event/<int:pk>/update/', views.EventUpdateView.as_view(), name='update-event'),
+    path('event/<slug:slug>/coorganizers/manage/', views.EventCoOrganizerManageView.as_view(), name='coorganizers'),
+    path('event/<slug:slug>/coorganizers/invite/', views.SendEventCoOrganizerRequestView.as_view(), name='coorganizer-invite'),
+
     path('<slug:slug>/', views.EventDetailView.as_view(), name='detail'),
     path('<int:pk>/register/', views.EventRegistrationView.as_view(), name='register'),
     path('<int:pk>/unregister/', views.EventRegistrationCancelView.as_view(), name='unregister'),

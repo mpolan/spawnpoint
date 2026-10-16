@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <a href="{% url 'events:list' %}">← Powrót do wydarzeń</a>
+
+  <h1>Panel współorganizowania</h1>
+  <p>Zarządzaj zaproszeniami i współorganizowanymi wydarzeniami.</p>
+
+  <hr />
+
+  {# ============== RECEIVED INVITATIONS ============== #}
+
+  <section>
+    <h2>Otrzymane zaproszenia</h2>
+
+    {% for invitation in received_requests %}
+      <div>
+        <h3>{{ invitation.event.title }}</h3>
+
+        <p>
+          Zapraszający:
+          <a href="{% url 'accounts:detail' invitation.sender.username %}">{{ invitation.sender.get_display_name }}</a>
+          (@{{ invitation.sender.username }})
+        </p>
+
+        <p>Otrzymano: {{ invitation.updated_at|date:'d.m.Y H:i' }}</p>
+
+        <form method="post" action="{% url 'events:coorganizer-accept' invitation.pk %}">
+          {% csrf_token %}
+          <button type="submit">Akceptuj</button>
+        </form>
+
+        <form method="post" action="{% url 'events:coorganizer-decline' invitation.pk %}">
+          {% csrf_token %}
+          <button type="submit">Odrzuć</button>
+        </form>
+
+        <hr />
+      </div>
+    {% empty %}
+      <p>Nie masz oczekujących zaproszeń.</p>
+    {% endfor %}
+  </section>
+
+  {# ============== SENT INVITATIONS ============== #}
+
+  <section>
+    <h2>Wysłane zaproszenia</h2>
+
+    {% for invitation in sent_requests %}
+      <div>
+        <h3>{{ invitation.event.title }}</h3>
+
+        <p>
+          Zaproszony użytkownik:
+          <a href="{% url 'accounts:detail' invitation.receiver.username %}">{{ invitation.receiver.get_display_name }}</a>
+          (@{{ invitation.receiver.username }})
+        </p>
+
+        <p>Status: {{ invitation.get_status_display }}</p>
+
+        <p>Wysłano: {{ invitation.updated_at|date:'d.m.Y H:i' }}</p>
+
+        <form method="post" action="{% url 'events:coorganizer-cancel' invitation.pk %}">
+          {% csrf_token %}
+          <button type="submit">Anuluj zaproszenie</button>
+        </form>
+
+        <hr />
+      </div>
+    {% empty %}
+      <p>Nie masz oczekujących wysłanych zaproszeń.</p>
+    {% endfor %}
+  </section>
+
+  {# ============== ACCEPTED CO-ORGANIZER ROLES ============== #}
+
+  <section>
+    <h2>Współorganizowane wydarzenia</h2>
+
+    {% for invitation in coorganizers %}
+      <div>
+        <h3>{{ invitation.event.title }}</h3>
+
+        <p>
+          Główny organizator:
+          <a href="{% url 'accounts:detail' invitation.event.organizer.username %}">{{ invitation.event.organizer.get_display_name }}</a>
+        </p>
+
+        <p>Status: {{ invitation.get_status_display }}</p>
+
+        {% if invitation.event.status == 'PU' %}
+          <a href="{% url 'events:detail' invitation.event.slug %}">Zobacz wydarzenie</a>
+        {% endif %}
+
+        <hr />
+      </div>
+    {% empty %}
+      <p>Nie współorganizujesz jeszcze żadnego wydarzenia.</p>
+    {% endfor %}
+  </section>
+
+  {# ============== MY EVENTS ============== #}
+
+  <section>
+    <h2>Moje wydarzenia</h2>
+
+    {% for event in my_events %}
+      <div>
+        <h3><a href="{% url 'events:detail' event.slug %}">{{ event.title }}</a></h3>
+
+        <p>Status: {{ event.get_status_display }}</p>
+
+        <a href="{% url 'events:coorganizers' event.slug %}">Zarządzaj współorganizatorami</a>
+
+        <hr />
+      </div>
+    {% empty %}
+      <p>Nie masz jeszcze własnych wydarzeń.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

@@ -318,10 +318,10 @@ class SendEventCoOrganizerRequestView(LoginRequiredMixin, View):
         
         return redirect("events:coorganizers", slug=slug)
 
-class EventCoOrganizerInvitationsView(LoginRequiredMixin, ListView):
+class EventCoOrganizerDashboardView(LoginRequiredMixin, ListView):
     model = EventCoOrganizer
-    template_name='events/invitations.html'
-    context_object_name = "invitations"
+    template_name='events/coorganizer_dashboard.html'
+    context_object_name = "received_requests"
 
     def get_queryset(self):
         qs = super().get_queryset().select_related("event", "sender")
@@ -330,7 +330,19 @@ class EventCoOrganizerInvitationsView(LoginRequiredMixin, ListView):
             status=EventCoOrganizer.InvitationStatus.PENDING
         )
         return qs
-    
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['coorganizers'] = EventCoOrganizer.objects.filter(
+            receiver=self.request.user,
+            status=EventCoOrganizer.InvitationStatus.ACCEPTED
+        )
+        context['sent_requests'] = EventCoOrganizer.objects.filter(
+            sender=self.request.user,
+            status=EventCoOrganizer.InvitationStatus.PENDING
+        )
+
+        return context
     
 class AcceptEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -340,7 +352,7 @@ class AcceptEventCoOrganizerView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
 
-        return redirect("events:invitations")
+        return redirect("events:coorganizer-dashboard")
     
 class DeclineEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -350,16 +362,16 @@ class DeclineEventCoOrganizerView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
 
-        return redirect("events:invitations")
+        return redirect("events:coorganizer-dashboard")
 
-# class CancelEventCoOrganizerView(LoginRequiredMixin, View):
-#     def post(self, request, inv_id):
-#         try:
-#             cancel_friend_request(request.user, inv_id)
-#             messages.success(request, "Invitation cancelled")
-#         except EventCoOrganizerError as e:
-#             messages.error(request, str(e)) 
+class CancelEventCoOrganizerView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        try:
+            cancel_event_coorganizer_request(request.user, kwargs["inv_id"])
+            messages.success(request, "Invitation cancelled")
+        except EventCoOrganizerError as e:
+            messages.error(request, str(e)) 
 
-#         return redirect("accounts:friends_dashboard")
+        return redirect("events:coorganizer-dashboard")
 
 # class RemoveFriendView(LoginRequiredMixin, View):

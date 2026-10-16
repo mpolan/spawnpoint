@@ -5,7 +5,7 @@ from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
 from django.db.models import Q, F, Min, Prefetch
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
 from django.db import transaction
 from django.utils.text import slugify
@@ -98,8 +98,12 @@ class EventDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['now'] = timezone.now()
-
-        context['user_is_organizer'] = self.request.user.groups.filter(name='Organizers').exists() or self.request.user.is_staff
+        user_is_organizer = ((
+                self.request.user.groups.filter(name='Organizers').exists() 
+                and Event.objects.filter(slug=self.kwargs['slug'], organizer=self.request.user).exists()
+            ) or self.request.user.is_staff
+        )
+        context['user_is_organizer'] = user_is_organizer
         context['registered_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(
@@ -173,9 +177,20 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
 
         return redirect("events:detail", slug=event_slug)
 
-
 ## ================ ORGANIZERS: ================
-class EventCreateView(FormView):
+
+class OrganizerRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
+
+    def test_func(self):
+        user = self.request.user
+
+        return (
+            user.is_staff
+            or user.groups.filter(name="Organizers").exists()
+        )
+
+    
+class EventCreateView(OrganizerRequiredMixin, FormView):
     template_name='events/create_event.html'
     form_class = CreateEventForm
     success_url = reverse_lazy("events:list")
@@ -184,13 +199,13 @@ class EventCreateView(FormView):
         event, created = Event.objects.get_or_create(
             organizer=self.request.user,
             slug=slugify(form.cleaned_data["title"]),
+            status=Event.StatusType.DRAFT,
             defaults={
                 "title": form.cleaned_data['title'],
                 "description": form.cleaned_data['description'],
                 "category": form.cleaned_data['category'],
                 "recurrence": form.cleaned_data['recurrence'],
                 "recurrence_description": form.cleaned_data['recurrence_description'],
-                "status": form.cleaned_data['status'],
             }
         )
         if not created:
@@ -201,7 +216,7 @@ class EventCreateView(FormView):
             
         return super().form_valid(form)
 
-class EventUpdateView(LoginRequiredMixin, UpdateView):
+class EventUpdateView(OrganizerRequiredMixin, UpdateView):
     model = Event
     form_class = CreateEventForm
     template_name='events/event_update.html'
@@ -212,7 +227,7 @@ class EventUpdateView(LoginRequiredMixin, UpdateView):
     def get_success_url(self):
         return reverse_lazy("events:detail", kwargs={"slug": self.object.slug})
 
-class EventDeleteView(LoginRequiredMixin, DeleteView):
+class EventDeleteView(OrganizerRequiredMixin, DeleteView):
     model = Event
     template_name='confirm_delete.html'
 

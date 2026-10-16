@@ -5,7 +5,10 @@ from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
+from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 
+from apps.events.models import Event, EventOccurrence
 from apps.accounts.models import FriendRequest
 
 
@@ -92,8 +95,6 @@ def seed_admin():
 
 
 def seed_users():
-    Group.objects.get_or_create(name="Organizers")
-    organizers = Group.objects.get(name="Organizers")
     users = {}
     created_count = 0
 
@@ -111,13 +112,50 @@ def seed_users():
             user.set_password(DEMO_PASSWORD)
             user.save(update_fields=["password"])
             created_count += 1
-            if username in ["michal", 'anna', 'kuba', 'ola']:
-                user.groups.add(organizers)
 
         users[username] = user
 
     return users, created_count
 
+ORGANIZER_USERNAMES = ("michal", "anna", "kuba", "ola")
+
+ORGANIZER_PERMISSIONS = {
+    Event: [
+        "view_event",
+        "add_event",
+        "change_event",
+        "delete_event",
+    ],
+    EventOccurrence: [
+        "view_eventoccurrence",
+        "add_eventoccurrence",
+        "change_eventoccurrence",
+        "delete_eventoccurrence",
+    ],
+}
+
+
+def seed_organizers(users):
+    group, _ = Group.objects.get_or_create(
+        name="Organizers"
+    )
+
+    permissions = []
+
+    for model, codenames in ORGANIZER_PERMISSIONS.items():
+        content_type = ContentType.objects.get_for_model(model)
+
+        for codename in codenames:
+            permission = Permission.objects.get(
+                content_type=content_type,
+                codename=codename
+            )
+            permissions.append(permission)
+
+    group.permissions.set(permissions)
+
+    for username in ORGANIZER_USERNAMES:
+        users[username].groups.add(group)
 
 def seed_friend_requests(users):
     created_count = 0
@@ -177,6 +215,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             admin_created = seed_admin()
             users, users_created = seed_users()
+            seed_organizers(users)
             requests_created, requests_updated = seed_friend_requests(users)
 
         self.stdout.write(

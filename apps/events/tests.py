@@ -7,9 +7,13 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from .models import Event, EventCoOrganizer
+from .permissions import (
+    can_manage_coorganizers, can_cancel_coorganizer_invitation,
+    can_edit_event, can_edit_event_description, can_delete_event,
+)
 from .services import (
     EventCoOrganizerError, send_event_coorganizer_request,
-    set_event_coorganizer_role,
+    set_event_coorganizer_role, cancel_event_coorganizer_request,
 )
 
 
@@ -62,7 +66,7 @@ class CoOrganizerTests(TestCase):
                     self.assertEqual(self.invitation.role, role)
                     self.assertGreater(self.invitation.updated_at, old_time)
 
-    def test_unauthorized_users_including_event_admin_cannot_change_role(self):
+    def test_outsider_and_event_admin_changing_own_role_are_rejected(self):
         EventCoOrganizer.objects.filter(pk=self.invitation.pk).update(role="AD")
         for user in (self.other, self.receiver):
             with self.subTest(user=user.username):
@@ -145,6 +149,248 @@ class CoOrganizerTests(TestCase):
         self.assertRedirects(response, manage_url)
         response = self.client.post(reverse("events:coorganizer-remove", args=[self.invitation.pk]))
         self.assertRedirects(response, manage_url)
+
+
+class EventRoleTestData(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(username="owner")
+        cls.staff = User.objects.create_user(username="staff", is_staff=True)
+        cls.admin = User.objects.create_user(username="admin")
+        cls.second_admin = User.objects.create_user(username="second-admin")
+        cls.moderator = User.objects.create_user(username="moderator")
+        cls.default = User.objects.create_user(username="default")
+        cls.outsider = User.objects.create_user(username="outsider")
+        cls.invitee = User.objects.create_user(username="invitee")
+        cls.event = Event.objects.create(
+            title="Draft event", slug="draft-event", organizer=cls.owner,
+            description="Original description", status=Event.StatusType.DRAFT,
+        )
+        cls.relations = {}
+        for user, role in (
+            (cls.admin, EventCoOrganizer.RoleType.ADMIN),
+            (cls.second_admin, EventCoOrganizer.RoleType.ADMIN),
+            (cls.moderator, EventCoOrganizer.RoleType.MODERATOR),
+            (cls.default, EventCoOrganizer.RoleType.DEFAULT),
+        ):
+            cls.relations[user.username] = EventCoOrganizer.objects.create(
+                event=cls.event, sender=cls.owner, receiver=user,
+                status=EventCoOrganizer.InvitationStatus.ACCEPTED, role=role,
+            )
+        cls.pending = EventCoOrganizer.objects.create(
+            event=cls.event, sender=cls.second_admin, receiver=cls.invitee,
+        )
+
+
+class EventRolePermissionTests(EventRoleTestData):
+    def test_role_permission_matrix(self):
+        for user, manage, edit, description, delete in (
+            (self.staff, True, True, True, True),
+            (self.owner, True, True, True, True),
+            (self.admin, True, True, True, False),
+            (self.moderator, False, False, True, False),
+            (self.default, False, False, False, False),
+            (self.outsider, False, False, False, False),
+        ):
+            with self.subTest(user=user.username):
+                self.assertEqual(can_manage_coorganizers(user, self.event), manage)
+                self.assertEqual(can_cancel_coorganizer_invitation(user, self.pending), manage)
+                self.assertEqual(can_edit_event(user, self.event), edit)
+                self.assertEqual(can_edit_event_description(user, self.event), description)
+                self.assertEqual(can_delete_event(user, self.event), delete)
+
+    def test_only_pending_invitations_can_be_cancelled(self):
+        for status in ("AC", "DC", "CA"):
+            self.pending.status = status
+            for user in (self.staff, self.owner, self.admin):
+                with self.subTest(status=status, user=user.username):
+                    self.assertFalse(can_cancel_coorganizer_invitation(user, self.pending))
+
+
+class EventRoleServiceTests(EventRoleTestData):
+    def test_admin_can_invite(self):
+        invitation = send_event_coorganizer_request(self.event, self.admin, self.outsider.username)
+        invitation.refresh_from_db()
+        self.assertEqual(invitation.sender, self.admin)
+        self.assertEqual(invitation.receiver, self.outsider)
+        self.assertEqual(invitation.status, EventCoOrganizer.InvitationStatus.PENDING)
+        self.assertEqual(invitation.role, EventCoOrganizer.RoleType.DEFAULT)
+
+    def test_owner_staff_and_admin_can_cancel_another_senders_invitation(self):
+        for user in (self.owner, self.staff, self.admin):
+            with self.subTest(user=user.username):
+                old_time = timezone.now() - timedelta(days=1)
+                EventCoOrganizer.objects.filter(pk=self.pending.pk).update(status="PN", updated_at=old_time)
+                result = cancel_event_coorganizer_request(user, self.pending.pk)
+                self.pending.refresh_from_db()
+                self.assertEqual(result.pk, self.pending.pk)
+                self.assertEqual(self.pending.status, EventCoOrganizer.InvitationStatus.CANCELLED)
+                self.assertGreater(self.pending.updated_at, old_time)
+
+    def test_cancellation_denied_without_changes(self):
+        for user in (self.moderator, self.default, self.outsider):
+            with self.subTest(user=user.username):
+                before = EventCoOrganizer.objects.values().get(pk=self.pending.pk)
+                with self.assertRaises(EventCoOrganizerError):
+                    cancel_event_coorganizer_request(user, self.pending.pk)
+                self.assertEqual(before, EventCoOrganizer.objects.values().get(pk=self.pending.pk))
+
+    def test_non_pending_cancellation_denied_without_changes(self):
+        for status in ("AC", "DC", "CA"):
+            EventCoOrganizer.objects.filter(pk=self.pending.pk).update(status=status)
+            before = EventCoOrganizer.objects.values().get(pk=self.pending.pk)
+            for user in (self.owner, self.staff, self.admin):
+                with self.subTest(status=status, user=user.username):
+                    with self.assertRaises(EventCoOrganizerError):
+                        cancel_event_coorganizer_request(user, self.pending.pk)
+                    self.assertEqual(before, EventCoOrganizer.objects.values().get(pk=self.pending.pk))
+
+    def test_admin_can_promote_default_to_moderator(self):
+        invitation = self.relations[self.default.username]
+        set_event_coorganizer_role(self.admin, invitation.pk, EventCoOrganizer.RoleType.MODERATOR)
+        invitation.refresh_from_db()
+        self.assertEqual(invitation.role, EventCoOrganizer.RoleType.MODERATOR)
+
+    def test_admin_cannot_change_own_or_other_admin_role(self):
+        for target in (self.admin, self.second_admin):
+            with self.subTest(target=target.username):
+                invitation = self.relations[target.username]
+                before = EventCoOrganizer.objects.values().get(pk=invitation.pk)
+                with self.assertRaises(EventCoOrganizerError):
+                    set_event_coorganizer_role(self.admin, invitation.pk, EventCoOrganizer.RoleType.MODERATOR)
+                self.assertEqual(before, EventCoOrganizer.objects.values().get(pk=invitation.pk))
+
+
+class EventRoleViewTests(EventRoleTestData):
+    def test_moderator_can_edit_description(self):
+        self.client.force_login(self.moderator)
+        response = self.client.post(reverse("events:update-event", args=[self.event.pk]), {
+            "description": "Updated description", "recurrence_description": "Updated recurrence",
+        })
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.description, "Updated description")
+        self.assertEqual(self.event.recurrence_description, "Updated recurrence")
+
+    def test_moderator_cannot_inject_title_into_post(self):
+        self.client.force_login(self.moderator)
+        original_title = self.event.title
+        response = self.client.post(reverse("events:update-event", args=[self.event.pk]), {
+            "title": "Unauthorized title", "description": "Allowed description",
+        })
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.title, original_title)
+        self.assertEqual(self.event.description, "Allowed description")
+
+    def test_default_cannot_edit_event(self):
+        self.client.force_login(self.default)
+        url = reverse("events:update-event", args=[self.event.pk])
+        before = Event.objects.values().get(pk=self.event.pk)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, {"description": "Unauthorized"}).status_code, 404)
+        self.assertEqual(before, Event.objects.values().get(pk=self.event.pk))
+
+    def test_admin_cannot_delete_event(self):
+        self.client.force_login(self.admin)
+        url = reverse("events:delete-event", args=[self.event.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
+
+    def test_accepted_coorganizers_can_view_draft(self):
+        for user in (self.admin, self.moderator, self.default):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(reverse("events:detail", args=[self.event.slug]))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["event"], self.event)
+
+    def test_outsider_and_pending_invitee_cannot_view_draft(self):
+        for user in (self.outsider, self.invitee):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(reverse("events:detail", args=[self.event.slug])).status_code, 404)
+
+    def test_detail_hides_unauthorized_actions(self):
+        for user, edit, manage in (
+            (self.admin, True, True), (self.moderator, True, False), (self.default, False, False),
+        ):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(reverse("events:detail", args=[self.event.slug]))
+                for name, args, visible in (
+                    ("update-event", [self.event.pk], edit),
+                    ("coorganizer-manage", [self.event.slug], manage),
+                    ("delete-event", [self.event.pk], False),
+                ):
+                    assertion = self.assertContains if visible else self.assertNotContains
+                    assertion(response, 'href="' + reverse("events:" + name, args=args) + '"')
+
+    def test_manage_panel_hides_admin_role_controls(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("events:coorganizer-manage", args=[self.event.slug]))
+        for user in (self.admin, self.second_admin):
+            invitation = self.relations[user.username]
+            self.assertNotContains(response, 'action="' + reverse("events:coorganizer-role", args=[invitation.pk]) + '"')
+        self.assertNotContains(response, 'action="' + reverse(
+            "events:coorganizer-remove", args=[self.relations[self.second_admin.username].pk],
+        ) + '"')
+        for user in (self.moderator, self.default):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(reverse("events:coorganizer-manage", args=[self.event.slug])).status_code, 404)
+
+
+class EventRoleDashboardTests(EventRoleTestData):
+    def test_pending_visibility_and_cancellation_actions(self):
+        other_event = Event.objects.create(title="Other", slug="other", organizer=self.outsider)
+        unrelated = EventCoOrganizer.objects.create(event=other_event, sender=self.admin, receiver=self.invitee)
+        for user, expected in (
+            (self.staff, {self.pending.pk, unrelated.pk}),
+            (self.owner, {self.pending.pk}), (self.admin, {self.pending.pk}),
+            (self.moderator, set()), (self.default, set()),
+        ):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(reverse("events:coorganizer-dashboard"))
+                self.assertEqual({item.pk for item in response.context["sent_requests"]}, expected)
+                for invitation in (self.pending, unrelated):
+                    assertion = self.assertContains if invitation.pk in expected else self.assertNotContains
+                    assertion(response, 'action="' + reverse("events:coorganizer-cancel", args=[invitation.pk]) + '"')
+
+    def test_role_labels_and_management_links(self):
+        for user, manage in ((self.admin, True), (self.moderator, False), (self.default, False)):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(reverse("events:coorganizer-dashboard"))
+                self.assertContains(response, self.relations[user.username].get_role_display())
+                invitation = list(response.context["coorganizers"])[0]
+                self.assertEqual(invitation.can_manage_coorganizers, manage)
+                assertion = self.assertContains if manage else self.assertNotContains
+                assertion(response, 'href="' + reverse("events:coorganizer-manage", args=[self.event.slug]) + '"')
+
+    def test_pending_admin_does_not_gain_management_access(self):
+        EventCoOrganizer.objects.filter(pk=self.relations[self.admin.username].pk).update(status="PN")
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("events:coorganizer-dashboard"))
+        self.assertFalse(response.context["sent_requests"].exists())
+        self.assertNotContains(response, 'href="' + reverse("events:coorganizer-manage", args=[self.event.slug]) + '"')
+
+    def test_admin_can_submit_dashboard_cancellation(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("events:coorganizer-cancel", args=[self.pending.pk]))
+        self.assertRedirects(response, reverse("events:coorganizer-manage", args=[self.event.slug]))
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, EventCoOrganizer.InvitationStatus.CANCELLED)
+        self.assertEqual([message.level for message in get_messages(response.wsgi_request)], [SUCCESS])
+
+    def test_moderator_cannot_submit_hidden_cancellation(self):
+        self.client.force_login(self.moderator)
+        response = self.client.post(reverse("events:coorganizer-cancel", args=[self.pending.pk]))
+        self.assertRedirects(response, reverse("events:coorganizer-dashboard"))
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, EventCoOrganizer.InvitationStatus.PENDING)
+        self.assertEqual([message.level for message in get_messages(response.wsgi_request)], [ERROR])
 
 
 class CoOrganizerURLTests(SimpleTestCase):

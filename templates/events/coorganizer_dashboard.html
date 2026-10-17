@@ -89,7 +89,13 @@
 
         <p>Status: {{ invitation.get_status_display }}</p>
 
+        <p>Rola: {{ invitation.get_role_display }}</p>
+
         <a href="{% url 'events:detail' invitation.event.slug %}">Zobacz wydarzenie</a>
+
+        {% if invitation.can_manage_coorganizers %}
+          <a href="{% url 'events:coorganizer-manage' invitation.event.slug %}">Zarządzaj współorganizatorami</a>
+        {% endif %}
 
         <form action="{% url 'events:coorganizer-remove' invitation.pk %}" method="post">
           {% csrf_token %}

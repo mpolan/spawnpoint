@@ -365,18 +365,35 @@ class EventCoOrganizerDashboardView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['coorganizers'] = EventCoOrganizer.objects.filter(
-            receiver=self.request.user,
+        user = self.request.user
+        coorganizers = EventCoOrganizer.objects.filter(
+            receiver=user,
             status=EventCoOrganizer.InvitationStatus.ACCEPTED
-        )
+        ).select_related("event", "event__organizer")
+
+        for invitation in coorganizers:
+            invitation.can_manage_coorganizers = can_manage_coorganizers(user, invitation.event)
+
+        context['coorganizers'] = coorganizers
         
-        context['sent_requests'] = EventCoOrganizer.objects.filter(
-            event__organizer=self.request.user,
+        sent_requests = EventCoOrganizer.objects.filter(
             status=EventCoOrganizer.InvitationStatus.PENDING
-        )
+        ).select_related("event", "receiver")
+
+        if not user.is_staff:
+            admin_events = EventCoOrganizer.objects.filter(
+                receiver=user,
+                status=EventCoOrganizer.InvitationStatus.ACCEPTED,
+                role=EventCoOrganizer.RoleType.ADMIN
+            ).values_list("event_id", flat=True)
+            sent_requests = sent_requests.filter(
+                Q(event__organizer=user) | Q(event_id__in=admin_events)
+            )
+
+        context['sent_requests'] = sent_requests
 
         context['my_events'] = Event.objects.filter(
-            organizer=self.request.user,
+            organizer=user,
         )
 
         return context

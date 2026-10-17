@@ -105,6 +105,10 @@
           — Oczekuje na odpowiedź
 
           <small>Wysłano: {{ invitation.updated_at|date:'d.m.Y H:i' }}</small>
+          <form method="post" action="{% url 'events:coorganizer-cancel' invitation.pk %}">
+            {% csrf_token %}
+            <button type="submit">Anuluj zaproszenie</button>
+          </form>
         </li>
       {% empty %}
         <li>Brak oczekujących zaproszeń.</li>

@@ -403,12 +403,20 @@ class DeclineEventCoOrganizerView(LoginRequiredMixin, View):
 
 class CancelEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
+        invitation = get_object_or_404(
+            EventCoOrganizer.objects.select_related("event"),
+            pk=kwargs["inv_id"]
+        )
+        slug = invitation.event.slug
+
         try:
             cancel_event_coorganizer_request(request.user, kwargs["inv_id"])
             messages.success(request, "Invitation cancelled")
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
 
+        if can_manage_coorganizers(request.user, invitation.event):
+            return redirect("events:coorganizer-manage", slug=slug)
         return redirect("events:coorganizer-dashboard")
 
 class RemoveEventCoOrganizerView(LoginRequiredMixin, View):

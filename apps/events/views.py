@@ -3,7 +3,7 @@ from uuid import uuid4
 from django.utils import timezone
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect
-from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View, CreateView
 from django.db.models import Q, F, Min, Prefetch
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
@@ -14,7 +14,7 @@ from django.http import Http404
 from apps.accounts.models import User
 from apps.games.models import Game
 from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
-from .forms import CreateEventForm, EventDescriptionForm
+from .forms import CreateEventForm, EventDescriptionForm, CreateEventOccurrenceForm
 from .permissions import (
     can_view_event, can_edit_event,
     can_edit_event_description, can_delete_event,
@@ -477,3 +477,30 @@ class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
 
         return redirect("events:coorganizer-manage", slug=coorganizer.event.slug)
     
+##* ================================ EVENT OCCURENCE: ================================
+
+class CreateEventOccurenceView(LoginRequiredMixin, CreateView):
+    template_name='events/create_event_occurrence.html'
+    form_class = CreateEventOccurrenceForm
+    success_url = reverse_lazy("events:list")
+
+    def form_valid(self, form):
+        event = Event.objects.get(slug=self.kwargs['slug'])
+        if not can_edit_event(self.request.user, event):
+            raise Http404()
+
+        event_occurrence = form.save(commit=False)
+        event_occurrence.event = event
+        event_occurrence.status = EventOccurrence.StatusType.SCHEDULED
+
+        event_occurrence.save()
+        form.save_m2m()
+            
+        return super().form_valid(form)
+    
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        event = Event.objects.get(slug=self.kwargs['slug'])
+        context['event_slug'] = event.slug
+        return context

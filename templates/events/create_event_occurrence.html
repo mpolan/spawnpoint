@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+  <form action="{% url 'events:create-event-occurence' event_slug%}" method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Dodaj</button>
+  </form>
+  <hr />
+  <a href="{% url 'events:detail' event_slug%}">&lt; Back</a>
+{% endblock %}

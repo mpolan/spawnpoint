@@ -1,5 +1,8 @@
+from datetime import timedelta
 from django import forms
-from .models import Event
+from django.utils import timezone
+
+from .models import Event, EventOccurrence
 
 class CreateEventForm(forms.ModelForm):
     description = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}), max_length=300, required=False)
@@ -12,3 +15,29 @@ class EventDescriptionForm(forms.ModelForm):
     class Meta:
         model = Event
         fields = ["description", "recurrence_description"]
+
+#* ==================== Event Occurrence ====================
+
+class CreateEventOccurrenceForm(forms.ModelForm):
+    starts_at = forms.DateTimeField(
+        label="Data i godzina rozpoczęcia",
+        initial=timezone.now(),
+        widget=forms.DateTimeInput(
+            attrs={
+                'type': 'datetime-local'
+            }
+        )
+    )
+    ends_at = forms.DateTimeField(
+        label="Data i godzina zakończenia",
+        initial=lambda: timezone.now() + timedelta(hours=2),
+        widget=forms.DateTimeInput(
+            attrs={
+                'type': 'datetime-local'
+            }
+        )
+    )
+    # capacity = forms.IntegerField()
+    class Meta:
+        model = EventOccurrence
+        fields = ["starts_at", "ends_at", "capacity", "mode", "location", "meeting_url", "price"]

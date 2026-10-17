@@ -19,6 +19,7 @@ urlpatterns = [
     path('<slug:slug>/coorganizers/invite/', views.SendEventCoOrganizerRequestView.as_view(), name='coorganizer-invite'),
 
     path('<slug:slug>/', views.EventDetailView.as_view(), name='detail'),
+    path('<slug:slug>/occurence/create/', views.CreateEventOccurenceView.as_view(), name='create-event-occurence'),
     path('<int:pk>/register/', views.EventRegistrationView.as_view(), name='register'),
     path('<int:pk>/unregister/', views.EventRegistrationCancelView.as_view(), name='unregister'),
 

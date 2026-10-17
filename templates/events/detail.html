@@ -119,4 +119,7 @@
   {% if can_delete %}
     <a href="{% url 'events:delete-event' event.pk %}">Usuń Event</a>
   {% endif %}
+
+    <a href="{% url 'events:create-event-occurence' event.slug %}">Dodaj Termin</a>
+
 {% endblock %}

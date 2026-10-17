@@ -6,7 +6,7 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
-from .models import Event, EventCoOrganizer
+from .models import Event, EventCoOrganizer, EventOccurrence
 from .permissions import (
     can_manage_coorganizers, can_cancel_coorganizer_invitation,
     can_edit_event, can_edit_event_description, can_delete_event,
@@ -391,6 +391,67 @@ class EventRoleDashboardTests(EventRoleTestData):
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, EventCoOrganizer.InvitationStatus.PENDING)
         self.assertEqual([message.level for message in get_messages(response.wsgi_request)], [ERROR])
+
+
+class CreateEventOccurrenceViewTests(EventRoleTestData):
+    def setUp(self):
+        self.url = reverse("events:create-event-occurrence", args=[self.event.slug])
+        starts_at = timezone.localtime() + timedelta(days=1)
+        self.data = {
+            "starts_at": starts_at.strftime("%Y-%m-%dT%H:%M"),
+            "ends_at": (starts_at + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"),
+            "capacity": 10,
+            "mode": EventOccurrence.ModeType.IN_PERSON,
+            "location": "Test venue",
+            "price": "0.00",
+        }
+
+    def test_owner_creates_occurrence_for_own_event(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["event_slug"], self.event.slug)
+        response = self.client.post(self.url, self.data)
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        occurrence = EventOccurrence.objects.get()
+        self.assertEqual(occurrence.event, self.event)
+        self.assertEqual(occurrence.status, EventOccurrence.StatusType.SCHEDULED)
+        self.assertEqual(occurrence.location, self.data["location"])
+
+    def test_admin_can_create_but_moderator_and_default_cannot(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        response = self.client.post(self.url, self.data)
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        self.assertEqual(EventOccurrence.objects.get().event, self.event)
+        for user in (self.moderator, self.default):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.url).status_code, 404)
+                self.assertEqual(self.client.post(self.url, self.data).status_code, 404)
+                self.assertEqual(EventOccurrence.objects.count(), 1)
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        for method in (self.client.get, self.client.post):
+            with self.subTest(method=method.__name__):
+                response = method(self.url, data=self.data if method.__name__ == "post" else {})
+                self.assertRedirects(response, reverse("accounts:login") + "?next=" + self.url)
+        self.assertFalse(EventOccurrence.objects.exists())
+
+    def test_missing_event_returns_404(self):
+        self.client.force_login(self.owner)
+        url = reverse("events:create-event-occurrence", args=["missing-event"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, self.data).status_code, 404)
+        self.assertFalse(EventOccurrence.objects.exists())
+
+    def test_invalid_form_does_not_create_occurrence(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(self.url, {**self.data, "starts_at": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("starts_at", response.context["form"].errors)
+        self.assertEqual(response.context["event_slug"], self.event.slug)
+        self.assertFalse(EventOccurrence.objects.exists())
 
 
 class CoOrganizerURLTests(SimpleTestCase):

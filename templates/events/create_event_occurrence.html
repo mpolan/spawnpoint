@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
-  <form action="{% url 'events:create-event-occurence' event_slug%}" method="post">
+  <form action="{% url 'events:create-event-occurrence' event_slug%}" method="post">
     {% csrf_token %}
     {{ form.as_p }}
     <button type="submit">Dodaj</button>

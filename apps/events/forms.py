@@ -21,20 +21,18 @@ class EventDescriptionForm(forms.ModelForm):
 class CreateEventOccurrenceForm(forms.ModelForm):
     starts_at = forms.DateTimeField(
         label="Data i godzina rozpoczęcia",
-        initial=timezone.now(),
+        initial=lambda: timezone.now(),
         widget=forms.DateTimeInput(
-            attrs={
-                'type': 'datetime-local'
-            }
+            attrs={'type': 'datetime-local'},
+            format='%Y-%m-%dT%H:%M'
         )
     )
     ends_at = forms.DateTimeField(
         label="Data i godzina zakończenia",
         initial=lambda: timezone.now() + timedelta(hours=2),
         widget=forms.DateTimeInput(
-            attrs={
-                'type': 'datetime-local'
-            }
+            attrs={'type': 'datetime-local'},
+            format='%Y-%m-%dT%H:%M'
         )
     )
     # capacity = forms.IntegerField()

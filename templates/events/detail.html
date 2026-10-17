@@ -36,75 +36,75 @@
 
   {% for occurrence in event.occurrences.all %}
     {% with available_slots=occurrence.available_slots %}
-    <div>
-      <h3>Termin #{{ forloop.counter }}</h3>
+      <div>
+        <h3>Termin #{{ forloop.counter }}</h3>
 
-      {% if occurrence.status == 'CA' %}
-        <h3 style="color: red;">ANULOWANY</h3>
-      {% endif %}
+        {% if occurrence.status == 'CA' %}
+          <h3 style="color: red;">ANULOWANY</h3>
+        {% endif %}
 
-      {% if occurrence.ends_at <= now %}
-        <h3 style="color: orange;">Wydarzenie już się zakończyło</h3>
-      {% elif occurrence.starts_at <= now %}
-        <h3 style="color: royalblue;">Wydarzenie już się rozpoczęło</h3>
-      {% endif %}
+        {% if occurrence.ends_at <= now %}
+          <h3 style="color: orange;">Wydarzenie już się zakończyło</h3>
+        {% elif occurrence.starts_at <= now %}
+          <h3 style="color: royalblue;">Wydarzenie już się rozpoczęło</h3>
+        {% endif %}
 
-      <p>Początek: {{ occurrence.starts_at|date:'d.m.Y H:i' }}</p>
-      <p>Koniec: {{ occurrence.ends_at|date:'d.m.Y H:i' }}</p>
+        <p>Początek: {{ occurrence.starts_at|date:'d.m.Y H:i' }}</p>
+        <p>Koniec: {{ occurrence.ends_at|date:'d.m.Y H:i' }}</p>
 
-      <p>Tryb: {{ occurrence.get_mode_display }}</p>
-      <p>Status: {{ occurrence.get_status_display }}</p>
+        <p>Tryb: {{ occurrence.get_mode_display }}</p>
+        <p>Status: {{ occurrence.get_status_display }}</p>
 
-      {% if occurrence.location %}
-        <p>Lokalizacja: {{ occurrence.location }}</p>
-      {% endif %}
+        {% if occurrence.location %}
+          <p>Lokalizacja: {{ occurrence.location }}</p>
+        {% endif %}
 
-      {% if occurrence.meeting_url %}
-        <p>
-          Link:
-          <a href="{{ occurrence.meeting_url }}">Dołącz do spotkania</a>
-        </p>
-      {% endif %}
+        {% if occurrence.meeting_url %}
+          <p>
+            Link:
+            <a href="{{ occurrence.meeting_url }}">Dołącz do spotkania</a>
+          </p>
+        {% endif %}
 
-      {% if available_slots == 0 %}
-        <p>Brak wolnych miejsc!</p>
-      {% else %}
-        <p>Wolne miejsca:
-          {{ available_slots|default_if_none:'Bez limitu' }}</p>
-      {% endif %}
+        {% if available_slots == 0 %}
+          <p>Brak wolnych miejsc!</p>
+        {% else %}
+          <p>Wolne miejsca:
+            {{ available_slots|default_if_none:'Bez limitu' }}</p>
+        {% endif %}
 
-      <p>Cena: {{ occurrence.price }} PLN</p>
+        <p>Cena: {{ occurrence.price }} PLN</p>
 
-      {# ============== REGISTRATION ============== #}
+        {# ============== REGISTRATION ============== #}
 
-      {% if event.status != 'PU' %}
-        <p>Wydarzenie nie zostało jeszcze opublikowane.</p>
-      {% elif occurrence.status == 'CA' %}
-        <p>Zapisy niedostępne — termin został anulowany.</p>
-      {% elif occurrence.starts_at <= now %}
-        <p>Zapisy niedostępne — termin już się rozpoczął.</p>
-      {% elif occurrence.pk in registered_occurrences_ids %}
-        <p>Jesteś zapisany na ten termin.</p>
+        {% if event.status != 'PU' %}
+          <p>Wydarzenie nie zostało jeszcze opublikowane.</p>
+        {% elif occurrence.status == 'CA' %}
+          <p>Zapisy niedostępne — termin został anulowany.</p>
+        {% elif occurrence.starts_at <= now %}
+          <p>Zapisy niedostępne — termin już się rozpoczął.</p>
+        {% elif occurrence.pk in registered_occurrences_ids %}
+          <p>Jesteś zapisany na ten termin.</p>
 
-        <form action="{% url 'events:unregister' occurrence.pk %}" method="post">
-          {% csrf_token %}
-          <button type="submit">Wypisz się</button>
-        </form>
-      {% elif available_slots == 0 %}
-        <p>Nie możesz się zapisać — brak wolnych miejsc.</p>
-      {% elif user.is_authenticated %}
-        <form action="{% url 'events:register' occurrence.pk %}" method="post">
-          {% csrf_token %}
-          <button type="submit">Zapisz się</button>
-        </form>
-      {% else %}
-        <p>
-          <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Zaloguj się, aby zapisać się na wydarzenie.</a>
-        </p>
-      {% endif %}
+          <form action="{% url 'events:unregister' occurrence.pk %}" method="post">
+            {% csrf_token %}
+            <button type="submit">Wypisz się</button>
+          </form>
+        {% elif available_slots == 0 %}
+          <p>Nie możesz się zapisać — brak wolnych miejsc.</p>
+        {% elif user.is_authenticated %}
+          <form action="{% url 'events:register' occurrence.pk %}" method="post">
+            {% csrf_token %}
+            <button type="submit">Zapisz się</button>
+          </form>
+        {% else %}
+          <p>
+            <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Zaloguj się, aby zapisać się na wydarzenie.</a>
+          </p>
+        {% endif %}
 
-      <hr />
-    </div>
+        <hr />
+      </div>
     {% endwith %}
   {% empty %}
     <p>Brak zaplanowanych terminów.</p>
@@ -119,7 +119,7 @@
   {% if can_delete %}
     <a href="{% url 'events:delete-event' event.pk %}">Usuń Event</a>
   {% endif %}
-
-    <a href="{% url 'events:create-event-occurence' event.slug %}">Dodaj Termin</a>
-
+  {% if can_create_occurrence %}
+    <a href="{% url 'events:create-event-occurrence' event.slug %}">Dodaj Termin</a>
+  {% endif %}
 {% endblock %}

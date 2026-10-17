@@ -115,6 +115,7 @@ class EventDetailView(DetailView):
         context['can_edit'] = can_edit_event_description(self.request.user, self.object)
         context['can_manage_coorganizers'] = can_manage_coorganizers(self.request.user, self.object)
         context['can_delete'] = can_delete_event(self.request.user, self.object)
+        context['can_create_occurrence'] = can_edit_event(self.request.user, self.object)
         context['registered_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(
@@ -479,22 +480,27 @@ class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
     
 ##* ================================ EVENT OCCURENCE: ================================
 
-class CreateEventOccurenceView(LoginRequiredMixin, CreateView):
+class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
     template_name='events/create_event_occurrence.html'
     form_class = CreateEventOccurrenceForm
     success_url = reverse_lazy("events:list")
 
-    def form_valid(self, form):
-        event = Event.objects.get(slug=self.kwargs['slug'])
+    def dispatch(self, request, *args, **kwargs):
+        if self.request.user.is_anonymous:
+            return super().dispatch(request, *args, **kwargs)
+        
+        event = get_object_or_404(Event, slug=self.kwargs['slug'])
         if not can_edit_event(self.request.user, event):
             raise Http404()
 
-        event_occurrence = form.save(commit=False)
-        event_occurrence.event = event
-        event_occurrence.status = EventOccurrence.StatusType.SCHEDULED
+        return super().dispatch(request, *args, **kwargs)
 
-        event_occurrence.save()
-        form.save_m2m()
+    def form_valid(self, form):
+        event = get_object_or_404(Event, slug=self.kwargs['slug'])
+
+        # event_occurrence = form.save(commit=False)
+        form.instance.event = event
+        form.instance.status = EventOccurrence.StatusType.SCHEDULED
             
         return super().form_valid(form)
     

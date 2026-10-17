@@ -18,7 +18,8 @@ from .forms import CreateEventForm, EventDescriptionForm
 from .permissions import (
     can_view_event, can_edit_event,
     can_edit_event_description,can_delete_event,
-    can_manage_coorganizers, get_event_role
+    can_manage_coorganizers, can_remove_coorganizer,
+    can_assign_coorganizer_role,
 )
 from .services import (
     EventCoOrganizerError, send_event_coorganizer_request, 
@@ -259,13 +260,6 @@ class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
     model = Event
     template_name='events/coorganizer_manage.html'
     context_object_name = "event"
-
-    # def get_queryset(self):
-    #     user = self.request.user
-    #     if user.is_staff:
-    #         return Event.objects.all()
-
-    #     return Event.objects.filter(organizer=user)
     
     def get_object(self, queryset=None):
         event = super().get_object(queryset)
@@ -278,21 +272,41 @@ class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
         context = super().get_context_data(**kwargs)
 
         event = self.object
+        user = self.request.user
         query = self.request.GET.get("q", "").strip()
 
         invitations = EventCoOrganizer.objects.filter(
-            event=self.object,
-        ).select_related("sender", "receiver")
+            event=event
+        ).select_related("event", "sender", "receiver")
 
-        context['coorganizers'] = invitations.filter(
+        # Active co-organizers
+        accepted_invitations = invitations.filter(
             status=EventCoOrganizer.InvitationStatus.ACCEPTED
         )
 
-        context['sent_requests'] = invitations.filter(
-            status=EventCoOrganizer.InvitationStatus.PENDING            
+        coorganizers = []
+
+        for invitation in accepted_invitations:
+            available_roles = []
+
+            for role_value, role_label in EventCoOrganizer.RoleType.choices:
+                if can_assign_coorganizer_role(user, invitation, role_value):
+                    available_roles.append((role_value, role_label))
+
+            coorganizers.append({
+                "invitation": invitation,
+                "can_remove": can_remove_coorganizer(user, invitation),
+                "available_roles": available_roles,
+            })
+
+        context["coorganizers"] = coorganizers
+
+        # Pending invitations
+        context["sent_requests"] = invitations.filter(
+            status=EventCoOrganizer.InvitationStatus.PENDING
         )
 
-        #? Wyszukiwarka użytkowników
+        # User search
         users = User.objects.none()
 
         if query:
@@ -301,7 +315,7 @@ class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
                     EventCoOrganizer.InvitationStatus.PENDING,
                     EventCoOrganizer.InvitationStatus.ACCEPTED,
                 ]
-            ).values_list('receiver_id', flat=True)
+            ).values_list("receiver_id", flat=True)
 
             users = (
                 User.objects.filter(
@@ -309,13 +323,13 @@ class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
                     Q(display_name__icontains=query)
                 )
                 .exclude(pk=event.organizer_id)
-                .exclude(pk=self.request.user.pk)
+                .exclude(pk=user.pk)
                 .exclude(pk__in=excluded_users)
                 .order_by("username")[:20]
             )
 
-        context['profile_users'] = users
-        context['q_value'] = query
+        context["profile_users"] = users
+        context["q_value"] = query
 
         return context
     

@@ -108,9 +108,13 @@
     <p>Brak zaplanowanych terminów.</p>
   {% endfor %}
 
-  {% if user_is_organizer %}
-    <a href="{% url 'events:delete-event' event.pk %}">Usuń Event</a>
+  {% if can_edit %}
     <a href="{% url 'events:update-event' event.pk %}">Edytuj Event</a>
+  {% endif %}
+  {% if can_manage_coorganizers %}
     <a href="{% url 'events:coorganizer-manage' event.slug %}">Zarządzaj współorganizatorami</a>
+  {% endif %}
+  {% if can_delete %}
+    <a href="{% url 'events:delete-event' event.pk %}">Usuń Event</a>
   {% endif %}
 {% endblock %}

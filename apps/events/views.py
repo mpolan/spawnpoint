@@ -18,7 +18,7 @@ from .forms import CreateEventForm, EventDescriptionForm
 from .permissions import (
     can_view_event, can_edit_event,
     can_edit_event_description,can_delete_event,
-    can_manage_coorganizers,
+    can_manage_coorganizers, get_event_role
 )
 from .services import (
     EventCoOrganizerError, send_event_coorganizer_request, 
@@ -111,12 +111,10 @@ class EventDetailView(DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['now'] = timezone.now()
-        user_is_organizer = ((
-                self.request.user.groups.filter(name='Organizers').exists() 
-                and Event.objects.filter(slug=self.kwargs['slug'], organizer=self.request.user).exists()
-            ) or self.request.user.is_staff
-        )
-        context['user_is_organizer'] = user_is_organizer
+
+        context['can_edit'] = can_edit_event_description(self.request.user, self.object)
+        context['can_manage_coorganizers'] = can_manage_coorganizers(self.request.user, self.object)
+        context['can_delete'] = can_delete_event(self.request.user, self.object)
         context['registered_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(

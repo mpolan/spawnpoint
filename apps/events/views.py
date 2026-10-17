@@ -413,26 +413,27 @@ class CancelEventCoOrganizerView(LoginRequiredMixin, View):
 
 class RemoveEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
+        invitation = get_object_or_404(
+            EventCoOrganizer.objects.select_related("event"),
+            pk=kwargs["inv_id"]
+        )
+        is_resigning = request.user.pk == invitation.receiver_id
+        slug = invitation.event.slug
+
         try:
-            invitation = get_object_or_404(
-                EventCoOrganizer.objects.select_related("event"), 
-                pk=kwargs["inv_id"]
-            )
-
-            is_organizer = (invitation.event.organizer_id == request.user.pk) or request.user.is_staff
-            slug = invitation.event.slug
             remove_event_coorganizer(request.user, kwargs["inv_id"])
-
-            if is_organizer:
-                messages.success(request, "Co-organizer removed")
-                return redirect("events:coorganizer-manage", slug)
-            
-            messages.success(request, "Pomyślnie zrezygnowałeś")
-            return redirect("events:coorganizer-dashboard")
-        
         except EventCoOrganizerError as e:
             messages.error(request, str(e))
+            if can_manage_coorganizers(request.user, invitation.event):
+                return redirect("events:coorganizer-manage", slug=slug)
             return redirect("events:coorganizer-dashboard")
+
+        if is_resigning:
+            messages.success(request, "Pomyślnie zrezygnowałeś")
+            return redirect("events:coorganizer-dashboard")
+
+        messages.success(request, "Usunięto współorganizatora")
+        return redirect("events:coorganizer-manage", slug=slug)
 
 class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -446,3 +447,4 @@ class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
             return redirect("events:coorganizer-dashboard")
 
         return redirect("events:coorganizer-manage", slug=coorganizer.event.slug)
+    

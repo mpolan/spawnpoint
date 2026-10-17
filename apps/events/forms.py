@@ -7,3 +7,8 @@ class CreateEventForm(forms.ModelForm):
     class Meta:
         model = Event
         fields = ["title", "description", "games", "category", "recurrence", "recurrence_description"] 
+
+class EventDescriptionForm(forms.ModelForm):
+    class Meta:
+        model = Event
+        fields = ["description", "recurrence_description"]

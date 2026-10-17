@@ -9,11 +9,17 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
 from django.db import transaction
 from django.utils.text import slugify
+from django.http import Http404
 
 from apps.accounts.models import User
 from apps.games.models import Game
 from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
-from .forms import CreateEventForm
+from .forms import CreateEventForm, EventDescriptionForm
+from .permissions import (
+    can_view_event, can_edit_event,
+    can_edit_event_description,can_delete_event,
+    can_manage_coorganizers,
+)
 from .services import (
     EventCoOrganizerError, send_event_coorganizer_request, 
     accept_event_coorganizer_request, decline_event_coorganizer_request, 
@@ -92,21 +98,16 @@ class EventDetailView(DetailView):
             )
         )
 
-        user = self.request.user
+        return queryset
 
-        if user.is_staff:
-            return queryset
-
-        elif user.is_authenticated:
-            return queryset.filter(
-                Q(status=Event.StatusType.PUBLISHED) |
-                Q(organizer=user)
-            )
-
+    def get_object(self, queryset = None):
+        event = super().get_object(queryset)
+        permissions = can_view_event(self.request.user, event)
+        if permissions:
+            return event
         else:
-            return queryset.filter(
-                status=Event.StatusType.PUBLISHED
-            )
+            raise Http404()
+    
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['now'] = timezone.now()
@@ -220,27 +221,35 @@ class EventCreateView(OrganizerRequiredMixin, FormView):
             
         return super().form_valid(form)
 
-class EventUpdateView(OrganizerRequiredMixin, UpdateView):
+class EventUpdateView(LoginRequiredMixin, UpdateView):
     model = Event
-    form_class = CreateEventForm
     template_name='events/event_update.html'
 
-    def get_queryset(self):
-        if self.request.user.is_staff:
-            return Event.objects.filter()
-        return Event.objects.filter(organizer=self.request.user)
+    def get_object(self, queryset=None):
+        event = super().get_object(queryset)
+        if can_edit_event_description(self.request.user, event):
+            return event
+        else:
+            raise Http404()
+
+    def get_form_class(self):
+        if can_edit_event(self.request.user, self.object):
+            return CreateEventForm
+        return EventDescriptionForm
     
     def get_success_url(self):
         return reverse_lazy("events:detail", kwargs={"slug": self.object.slug})
 
-class EventDeleteView(OrganizerRequiredMixin, DeleteView):
+class EventDeleteView(LoginRequiredMixin, DeleteView):
     model = Event
     template_name='confirm_delete.html'
 
-    def get_queryset(self):
-        if self.request.user.is_staff:
-            return Event.objects.filter()
-        return Event.objects.filter(organizer=self.request.user)
+    def get_object(self, queryset=None):
+        event = super().get_object(queryset)
+        if can_delete_event(self.request.user, event):
+            return event
+        else:
+            raise Http404()
 
     def get_success_url(self):
         return reverse_lazy("events:list")    
@@ -252,15 +261,21 @@ class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
     model = Event
     template_name='events/coorganizer_manage.html'
     context_object_name = "event"
-    # slug_field = "slug"
 
-    def get_queryset(self):
-        user = self.request.user
-        if user.is_staff:
-            return Event.objects.all()
+    # def get_queryset(self):
+    #     user = self.request.user
+    #     if user.is_staff:
+    #         return Event.objects.all()
 
-        return Event.objects.filter(organizer=user)
+    #     return Event.objects.filter(organizer=user)
     
+    def get_object(self, queryset=None):
+        event = super().get_object(queryset)
+        if can_manage_coorganizers(self.request.user, event):
+            return event
+        else:
+            raise Http404()
+
     def get_context_data(self, **kwargs) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
 

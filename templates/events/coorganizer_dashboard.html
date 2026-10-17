@@ -89,9 +89,8 @@
 
         <p>Status: {{ invitation.get_status_display }}</p>
 
-        {% if invitation.event.status == 'PU' %}
-          <a href="{% url 'events:detail' invitation.event.slug %}">Zobacz wydarzenie</a>
-        {% endif %}
+        <a href="{% url 'events:detail' invitation.event.slug %}">Zobacz wydarzenie</a>
+
         <form action="{% url 'events:coorganizer-remove' invitation.pk %}" method="post">
           {% csrf_token %}
           <button type="submit">Zrezugnuj</button>

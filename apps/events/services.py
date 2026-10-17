@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.db import transaction
 
 from .models import Event, EventCoOrganizer
+from .permissions import can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role
 from apps.accounts.models import User
 
 class EventCoOrganizerError(Exception):
@@ -23,11 +24,8 @@ def send_event_coorganizer_request(
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
 
-        # Permission check
-        if event.organizer_id != sender.pk and not sender.is_staff:
-            raise EventCoOrganizerError(
-                "Only the main organizer can invite co-organizers"
-            )
+        if not can_invite_coorganizer(sender, event):
+            raise EventCoOrganizerError("You cannot invite co-organizers to this event")
 
         if receiver.pk == sender.pk:
             raise EventCoOrganizerError("You cannot invite yourself")
@@ -75,7 +73,7 @@ def send_event_coorganizer_request(
                 update_fields=["status", "sender", "role", "updated_at"]
             )
             return existing_request
-
+        
         raise EventCoOrganizerError("Unknown invitation status")
 
 def accept_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrganizer: 
@@ -128,15 +126,12 @@ def cancel_event_coorganizer_request(sender: User, inv_id: int) -> EventCoOrgani
 
 def remove_event_coorganizer(user: User, inv_id: int) -> None:
     try:        
-        coorganizer_relation = EventCoOrganizer.objects.get(
+        invitation = EventCoOrganizer.objects.select_related("event").get(
             pk=inv_id,
             status=EventCoOrganizer.InvitationStatus.ACCEPTED
         )
-        if (coorganizer_relation.event.organizer_id == user.pk 
-            or coorganizer_relation.receiver_id == user.pk 
-            or user.is_staff
-        ):
-            coorganizer_relation.delete()
+        if can_remove_coorganizer(user, invitation):
+            invitation.delete()
         else:
             raise EventCoOrganizerError("You cannot remove this co-organizer")
 
@@ -145,20 +140,14 @@ def remove_event_coorganizer(user: User, inv_id: int) -> None:
 
 def set_event_coorganizer_role(user: User, inv_id: int, role: EventCoOrganizer.RoleType) -> EventCoOrganizer: 
     try:
-        coorganizer = EventCoOrganizer.objects.select_related('event').get(pk=inv_id)
+        invitation = EventCoOrganizer.objects.select_related('event').get(pk=inv_id)
     except EventCoOrganizer.DoesNotExist:
         raise EventCoOrganizerError("Co-organizer does not exist")
 
-    if coorganizer.event.organizer_id != user.pk and not user.is_staff:
-        raise EventCoOrganizerError("Only the main organizer can change co-organizer roles")
+    if not can_assign_coorganizer_role(user, invitation, new_role=role):
+        raise EventCoOrganizerError("You cannot assign that role to that user")
 
-    if coorganizer.status != EventCoOrganizer.InvitationStatus.ACCEPTED:
-        raise EventCoOrganizerError("Only accepted co-organizers can change roles")
-
-    if role not in EventCoOrganizer.RoleType.values:
-        raise EventCoOrganizerError("Invalid co-organizer role")
-
-    if coorganizer.role != role:
-        coorganizer.role = role
-        coorganizer.save(update_fields=['role', 'updated_at'])
-    return coorganizer
+    if invitation.role != role:
+        invitation.role = role
+        invitation.save(update_fields=['role', 'updated_at'])
+    return invitation

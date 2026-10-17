@@ -137,11 +137,18 @@ class EventCoOrganizer(models.Model):
         DECLINED = "DC", _("Odrzucono")
         CANCELLED = "CA", _("Anulowano")
 
+    class RoleType(models.TextChoices):
+        ADMIN = "AD", _("Administrator")
+        MODERATOR = "MO", _("Moderator")
+        DEFAULT = "DE", _("Współorganizator")
+
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='coorganizer_invitations')
 
     sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_coorganizer_requests")
     receiver = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_coorganizer_requests")
     status = models.CharField(choices=InvitationStatus.choices, default=InvitationStatus.PENDING, max_length=2)
+    
+    role = models.CharField(choices=RoleType.choices, default=RoleType.DEFAULT, max_length=2)
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

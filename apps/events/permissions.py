@@ -71,6 +71,13 @@ def can_invite_coorganizer(user: User, event: Event) -> bool:
         EventCoOrganizer.RoleType.ADMIN,
     ]
 
+def can_cancel_coorganizer_invitation(user: User, invitation: EventCoOrganizer) -> bool:
+    if invitation.status != EventCoOrganizer.InvitationStatus.PENDING:
+        return False
+
+    return can_invite_coorganizer(user, invitation.event)
+
+
 def can_remove_coorganizer(user: User, invitation: EventCoOrganizer) -> bool:
 
     if invitation.status != invitation.InvitationStatus.ACCEPTED:

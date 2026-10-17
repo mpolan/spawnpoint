@@ -3,7 +3,10 @@ from django.utils import timezone
 from django.db import transaction
 
 from .models import Event, EventCoOrganizer
-from .permissions import can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role
+from .permissions import (
+    can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role,
+    can_cancel_coorganizer_invitation,
+)
 from apps.accounts.models import User
 
 class EventCoOrganizerError(Exception):
@@ -106,23 +109,22 @@ def decline_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrg
 
 def cancel_event_coorganizer_request(sender: User, inv_id: int) -> EventCoOrganizer: 
     with transaction.atomic():
-        qs = EventCoOrganizer.objects.filter(
-            pk=inv_id,
-            status=EventCoOrganizer.InvitationStatus.PENDING
-        )
-        if not sender.is_staff:
-            qs = qs.filter(
-                event__organizer=sender
+        try:
+            invitation = (
+                EventCoOrganizer.objects
+                .select_related("event")
+                .select_for_update(of=("self",))
+                .get(pk=inv_id)
             )
-
-        updated = qs.update(
-            status=EventCoOrganizer.InvitationStatus.CANCELLED,
-            updated_at=timezone.now()
-        )
-
-        if updated == 0:
+        except EventCoOrganizer.DoesNotExist:
             raise EventCoOrganizerError("Invitation not found or permission denied")
-        return EventCoOrganizer.objects.get(pk=inv_id)
+
+        if not can_cancel_coorganizer_invitation(sender, invitation):
+            raise EventCoOrganizerError("Invitation not found or permission denied")
+
+        invitation.status = EventCoOrganizer.InvitationStatus.CANCELLED
+        invitation.save(update_fields=["status", "updated_at"])
+        return invitation
 
 def remove_event_coorganizer(user: User, inv_id: int) -> None:
     try:        

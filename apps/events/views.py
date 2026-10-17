@@ -250,7 +250,7 @@ class EventDeleteView(OrganizerRequiredMixin, DeleteView):
 
 class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
     model = Event
-    template_name='events/coorganizers.html'
+    template_name='events/coorganizer_manage.html'
     context_object_name = "event"
     # slug_field = "slug"
 
@@ -321,7 +321,7 @@ class SendEventCoOrganizerRequestView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
         
-        return redirect("events:coorganizers", slug=slug)
+        return redirect("events:coorganizer-manage", slug=slug)
 
 class EventCoOrganizerDashboardView(LoginRequiredMixin, ListView):
     model = EventCoOrganizer
@@ -344,7 +344,7 @@ class EventCoOrganizerDashboardView(LoginRequiredMixin, ListView):
         )
         
         context['sent_requests'] = EventCoOrganizer.objects.filter(
-            sender=self.request.user,
+            event__organizer=self.request.user,
             status=EventCoOrganizer.InvitationStatus.PENDING
         )
 
@@ -398,7 +398,7 @@ class RemoveEventCoOrganizerView(LoginRequiredMixin, View):
 
             if is_organizer:
                 messages.success(request, "Co-organizer removed")
-                return redirect("events:coorganizers", slug)
+                return redirect("events:coorganizer-manage", slug)
             
             messages.success(request, "Pomyślnie zrezygnowałeś")
             return redirect("events:coorganizer-dashboard")
@@ -416,4 +416,6 @@ class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
 
-        return redirect("events:coorganizers", slug=coorganizer.event.slug)
+            return redirect("events:coorganizer-dashboard")
+
+        return redirect("events:coorganizer-manage", slug=coorganizer.event.slug)

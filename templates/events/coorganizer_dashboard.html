@@ -115,7 +115,7 @@
 
         <p>Status: {{ event.get_status_display }}</p>
 
-        <a href="{% url 'events:coorganizers' event.slug %}">Zarządzaj współorganizatorami</a>
+        <a href="{% url 'events:coorganizer-manage' event.slug %}">Zarządzaj współorganizatorami</a>
 
         <hr />
       </div>

@@ -1,7 +1,6 @@
 from django.db.models import Q
 from django.utils import timezone
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 
 from .models import Event, EventCoOrganizer
 from apps.accounts.models import User
@@ -70,9 +69,10 @@ def send_event_coorganizer_request(
         ):
             existing_request.status = EventCoOrganizer.InvitationStatus.PENDING
             existing_request.sender = sender
+            existing_request.role = EventCoOrganizer.RoleType.DEFAULT
 
             existing_request.save(
-                update_fields=["status", "sender", "updated_at"]
+                update_fields=["status", "sender", "role", "updated_at"]
             )
             return existing_request
 
@@ -145,15 +145,20 @@ def remove_event_coorganizer(user: User, inv_id: int) -> None:
 
 def set_event_coorganizer_role(user: User, inv_id: int, role: EventCoOrganizer.RoleType) -> EventCoOrganizer: 
     try:
-        coorganizer = get_object_or_404(
-            EventCoOrganizer,
-            pk=inv_id
-        )
-        if coorganizer.event.organizer == user or user.is_staff:
-            if role in [EventCoOrganizer.RoleType.DEFAULT, EventCoOrganizer.RoleType.MODERATOR, EventCoOrganizer.RoleType.ADMIN]:
-                coorganizer.role = role
-
-            coorganizer.save(update_fields=['role', 'updated_at'])
-            return coorganizer
+        coorganizer = EventCoOrganizer.objects.select_related('event').get(pk=inv_id)
     except EventCoOrganizer.DoesNotExist:
-        raise EventCoOrganizerError("Co-organizer does not exists")
+        raise EventCoOrganizerError("Co-organizer does not exist")
+
+    if coorganizer.event.organizer_id != user.pk and not user.is_staff:
+        raise EventCoOrganizerError("Only the main organizer can change co-organizer roles")
+
+    if coorganizer.status != EventCoOrganizer.InvitationStatus.ACCEPTED:
+        raise EventCoOrganizerError("Only accepted co-organizers can change roles")
+
+    if role not in EventCoOrganizer.RoleType.values:
+        raise EventCoOrganizerError("Invalid co-organizer role")
+
+    if coorganizer.role != role:
+        coorganizer.role = role
+        coorganizer.save(update_fields=['role', 'updated_at'])
+    return coorganizer

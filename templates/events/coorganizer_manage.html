@@ -16,7 +16,7 @@
   <section>
     <h2>Dodaj współorganizatora</h2>
 
-    <form method="get" action="{% url 'events:coorganizers' event.slug %}">
+    <form method="get" action="{% url 'events:coorganizer-manage' event.slug %}">
       <label for="q">Wyszukaj użytkownika:</label>
 
       <input type="search" id="q" name="q" value="{{ q_value }}" placeholder="Username lub nazwa" />

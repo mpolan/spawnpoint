@@ -7,8 +7,9 @@ from django.db import transaction
 from django.db.models import Q
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
+from django.utils.text import slugify
 
-from apps.events.models import Event, EventOccurrence
+from apps.events.models import Event, EventOccurrence, EventCoOrganizer
 from apps.accounts.models import FriendRequest
 
 
@@ -69,6 +70,71 @@ FRIEND_REQUESTS = [
     ("tomek", "bartek", S.ACCEPTED),
     ("adam", "piotr", S.PENDING),
     ("natalia", "kasia", S.PENDING),
+]
+
+
+# ============== CO-ORGANIZER INVITATIONS ==============
+
+CS = EventCoOrganizer.InvitationStatus
+CR = EventCoOrganizer.RoleType
+
+COMMUNITY = "Spotkanie społeczności SpawnPoint"
+BALDURS = "Baldur's Gate 3 - projekt turnieju"
+
+CYBERPUNK = "Cyberpunk 2077 - wspólne kontrakty"
+INDIE = "Wieczór indie - Hollow Knight i Hades"
+DOOM = "DOOM Eternal - turniej LAN Białystok"
+ELDEN_RING = "Elden Ring - weekendowe wyprawy"
+CIVILIZATION = "Civilization VI - liga strategów"
+IT_TAKES_TWO = "Kooperacyjny maraton It Takes Two"
+STARDEW = "Stardew Valley - archiwalne spotkanie"
+
+# (event_title, sender, receiver, status, role)
+
+COORGANIZER_REQUESTS = [
+
+    # ========== MICHAŁ: WŁASNE WYDARZENIA ==========
+
+    # Spotkanie społeczności SpawnPoint
+    (COMMUNITY, "michal", "anna", CS.ACCEPTED, CR.ADMIN),
+    (COMMUNITY, "michal", "kuba", CS.ACCEPTED, CR.MODERATOR),
+    (COMMUNITY, "michal", "ola", CS.ACCEPTED, CR.DEFAULT),
+
+    (COMMUNITY, "michal", "kasia", CS.PENDING, CR.DEFAULT),
+    (COMMUNITY, "michal", "bartek", CS.PENDING, CR.DEFAULT),
+
+    (COMMUNITY, "michal", "adam", CS.DECLINED, CR.DEFAULT),
+    (COMMUNITY, "michal", "piotr", CS.CANCELLED, CR.DEFAULT),
+
+    # Baldur's Gate 3 - szkic
+    (BALDURS, "michal", "ania", CS.ACCEPTED, CR.ADMIN),
+    (BALDURS, "michal", "tomek", CS.ACCEPTED, CR.MODERATOR),
+    (BALDURS, "michal", "natalia", CS.ACCEPTED, CR.DEFAULT),
+
+    (BALDURS, "michal", "grzesiek", CS.PENDING, CR.DEFAULT),
+    (BALDURS, "michal", "kubson", CS.PENDING, CR.DEFAULT),
+
+    (BALDURS, "michal", "bartek", CS.DECLINED, CR.DEFAULT),
+    (BALDURS, "michal", "piotr", CS.CANCELLED, CR.DEFAULT),
+
+    # ========== MICHAŁ: OTRZYMANE ZAPROSZENIA ==========
+
+    (CYBERPUNK, "anna", "michal", CS.PENDING, CR.DEFAULT),
+    (ELDEN_RING, "ola", "michal", CS.PENDING, CR.DEFAULT),
+
+    (INDIE, "kuba", "michal", CS.ACCEPTED, CR.ADMIN),
+    (CIVILIZATION, "kuba", "michal", CS.ACCEPTED, CR.MODERATOR),
+    (DOOM, "anna", "michal", CS.ACCEPTED, CR.DEFAULT),
+
+    (IT_TAKES_TWO, "ola", "michal", CS.DECLINED, CR.DEFAULT),
+    (STARDEW, "anna", "michal", CS.CANCELLED, CR.DEFAULT),
+
+    # ========== RELACJE INNYCH UŻYTKOWNIKÓW ==========
+
+    (CYBERPUNK, "anna", "kuba", CS.ACCEPTED, CR.MODERATOR),
+    (INDIE, "kuba", "kasia", CS.ACCEPTED, CR.ADMIN),
+    (ELDEN_RING, "ola", "bartek", CS.ACCEPTED, CR.MODERATOR),
+    (IT_TAKES_TWO, "ola", "adam", CS.PENDING, CR.DEFAULT),
 ]
 
 
@@ -205,6 +271,80 @@ def seed_friend_requests(users):
     return created_count, updated_count
 
 
+
+def seed_coorganizer_requests(users):
+    created_count = 0
+    updated_count = 0
+
+    # Seed_events tworzy slug w formacie:
+    # demo-{slugify(title)}
+    event_slugs = {
+        title: f"demo-{slugify(title)}"
+        for title, *_ in COORGANIZER_REQUESTS
+    }
+
+    events = Event.objects.in_bulk(
+        event_slugs.values(),
+        field_name="slug"
+    )
+
+    # Na świeżej bazie seed_accounts uruchamiany jest
+    # przed seed_events. Wtedy pomijamy ten segment.
+    if not events:
+        return 0, 0, True
+
+    missing_events = set(event_slugs.values()) - set(events)
+
+    if missing_events:
+        raise CommandError(
+            "Brakuje wydarzeń demonstracyjnych: "
+            + ", ".join(sorted(missing_events))
+            + ". Uruchom python manage.py seed_events."
+        )
+
+    for title, sender_name, receiver_name, status, role in COORGANIZER_REQUESTS:
+        event = events[event_slugs[title]]
+        sender = users[sender_name]
+        receiver = users[receiver_name]
+
+        invitation, created = EventCoOrganizer.objects.get_or_create(
+            event=event,
+            receiver=receiver,
+            defaults={
+                "sender": sender,
+                "status": status,
+                "role": role,
+            },
+        )
+
+        if created:
+            created_count += 1
+            continue
+
+        # Przywracamy dane demonstracyjne, jeśli zostały zmienione
+        updated_fields = []
+
+        if invitation.sender_id != sender.pk:
+            invitation.sender = sender
+            updated_fields.append("sender")
+
+        if invitation.status != status:
+            invitation.status = status
+            updated_fields.append("status")
+
+        if invitation.role != role:
+            invitation.role = role
+            updated_fields.append("role")
+
+        if updated_fields:
+            invitation.save(
+                update_fields=[*updated_fields, "updated_at"]
+            )
+            updated_count += 1
+
+    return created_count, updated_count, False
+
+
 class Command(BaseCommand):
     help = "Seed development database with demo users and friendships."
 
@@ -218,6 +358,7 @@ class Command(BaseCommand):
             admin_created = seed_admin()
             users, users_created = seed_users()
             seed_organizers(users)
+            co_created, co_updated, co_skipped = seed_coorganizer_requests(users)
             requests_created, requests_updated = seed_friend_requests(users)
 
         self.stdout.write(
@@ -226,6 +367,16 @@ class Command(BaseCommand):
                 f"New admin: {int(admin_created)}\n"
                 f"New users: {users_created}\n"
                 f"New friend requests: {requests_created}\n"
-                f"Updated friend requests: {requests_updated}"
+                f"Updated friend requests: {requests_updated}\n"
+                f"New co-organizer invitations: {co_created}\n"
+                f"Updated co-organizer invitations: {co_updated}\n" 
             )
         )
+        if co_skipped:
+            self.stdout.write(
+                self.style.WARNING(
+                    "Co-organizer invitations skipped: "
+                    "brak wydarzeń demonstracyjnych. "
+                    "Uruchom seed_events, a następnie ponownie seed_accounts."
+                )
+            )

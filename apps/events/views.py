@@ -14,7 +14,12 @@ from apps.accounts.models import User
 from apps.games.models import Game
 from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
 from .forms import CreateEventForm
-from .services import EventCoOrganizerError, send_event_coorganizer_request, accept_event_coorganizer_request, decline_event_coorganizer_request, cancel_event_coorganizer_request, remove_event_coorganizer
+from .services import (
+    EventCoOrganizerError, send_event_coorganizer_request, 
+    accept_event_coorganizer_request, decline_event_coorganizer_request, 
+    cancel_event_coorganizer_request, remove_event_coorganizer, 
+    set_event_coorganizer_role
+)
 
 class EventListView(ListView):
     model = Event
@@ -401,3 +406,14 @@ class RemoveEventCoOrganizerView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e))
             return redirect("events:coorganizer-dashboard")
+
+class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        try:
+            role = request.POST.get("role", "").strip()
+            coorganizer = set_event_coorganizer_role(request.user, kwargs["inv_id"], role)
+            messages.success(request, "Zmieniono rolę współorganizatora")
+        except EventCoOrganizerError as e:
+            messages.error(request, str(e)) 
+
+        return redirect("events:coorganizers", slug=coorganizer.event.slug)

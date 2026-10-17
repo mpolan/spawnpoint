@@ -1,6 +1,7 @@
 from django.db.models import Q
 from django.utils import timezone
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 
 from .models import Event, EventCoOrganizer
 from apps.accounts.models import User
@@ -141,3 +142,18 @@ def remove_event_coorganizer(user: User, inv_id: int) -> None:
 
     except EventCoOrganizer.DoesNotExist:
         raise EventCoOrganizerError("You are not coorganizers")
+
+def set_event_coorganizer_role(user: User, inv_id: int, role: EventCoOrganizer.RoleType) -> EventCoOrganizer: 
+    try:
+        coorganizer = get_object_or_404(
+            EventCoOrganizer,
+            pk=inv_id
+        )
+        if coorganizer.event.organizer == user or user.is_staff:
+            if role in [EventCoOrganizer.RoleType.DEFAULT, EventCoOrganizer.RoleType.MODERATOR, EventCoOrganizer.RoleType.ADMIN]:
+                coorganizer.role = role
+
+            coorganizer.save(update_fields=['role', 'updated_at'])
+            return coorganizer
+    except EventCoOrganizer.DoesNotExist:
+        raise EventCoOrganizerError("Co-organizer does not exists")

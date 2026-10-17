@@ -61,6 +61,32 @@
             {% csrf_token %}
             <button type="submit">Usuń</button>
           </form>
+
+          <form action="{% url 'events:coorganizer-role' invitation.pk %}" method="post">
+            {% csrf_token %}
+
+            <label for="role-{{ invitation.pk }}">Rola:</label>
+
+            <select name="role" id="role-{{ invitation.pk }}" required>
+              {% if invitation.role == 'DE' %}
+                <option value="DE" selected>Współorganizator</option>
+              {% else %}
+                <option value="DE">Współorganizator</option>
+              {% endif %}
+              {% if invitation.role == 'MO' %}
+                <option value="MO" selected>Moderator</option>
+              {% else %}
+                <option value="MO">Moderator</option>
+              {% endif %}
+              {% if invitation.role == 'AD' %}
+                <option value="AD" selected>Administrator</option>
+              {% else %}
+                <option value="AD">Administrator</option>
+              {% endif %}
+            </select>
+
+            <button type="submit">Zastosuj</button>
+          </form>
         </li>
       {% empty %}
         <li>Brak współorganizatorów.</li>

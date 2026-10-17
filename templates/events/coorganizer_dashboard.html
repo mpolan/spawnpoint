@@ -45,7 +45,7 @@
   {# ============== SENT INVITATIONS ============== #}
 
   <section>
-    <h2>Wysłane zaproszenia</h2>
+    <h2>Oczekujące zaproszenia w zarządzanych wydarzeniach</h2>
 
     {% for invitation in sent_requests %}
       <div>
@@ -69,7 +69,7 @@
         <hr />
       </div>
     {% empty %}
-      <p>Nie masz oczekujących wysłanych zaproszeń.</p>
+      <p>Brak oczekujących zaproszeń w zarządzanych wydarzeniach.</p>
     {% endfor %}
   </section>
 
@@ -99,7 +99,7 @@
 
         <form action="{% url 'events:coorganizer-remove' invitation.pk %}" method="post">
           {% csrf_token %}
-          <button type="submit">Zrezugnuj</button>
+          <button type="submit">Zrezygnuj</button>
         </form>
 
         <hr />

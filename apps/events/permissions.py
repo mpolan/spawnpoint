@@ -17,7 +17,7 @@ def get_event_role(user: User, event: Event) -> str|None:
         status=EventCoOrganizer.InvitationStatus.ACCEPTED
     ).values_list('role', flat=True).first()
 
-    return coorganizer_role #? .first() returns None if not foudn
+    return coorganizer_role
 
 def can_view_event(user: User, event: Event) -> bool:
     if event.status == Event.StatusType.PUBLISHED:

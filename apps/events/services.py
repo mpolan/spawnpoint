@@ -1,4 +1,3 @@
-from django.db.models import Q
 from django.utils import timezone
 from django.db import transaction
 
@@ -90,7 +89,7 @@ def accept_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrga
         )
 
         if updated == 0:
-            raise EventCoOrganizerError("No pending invitation from this user")
+            raise EventCoOrganizerError("Pending invitation not found or permission denied")
         return EventCoOrganizer.objects.get(pk=inv_id)
     
 def decline_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrganizer:
@@ -104,7 +103,7 @@ def decline_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrg
         )
 
         if updated == 0:
-            raise EventCoOrganizerError("No pending invitation from this user")
+            raise EventCoOrganizerError("Pending invitation not found or permission denied")
         return EventCoOrganizer.objects.get(pk=inv_id) 
 
 def cancel_event_coorganizer_request(sender: User, inv_id: int) -> EventCoOrganizer: 
@@ -138,7 +137,7 @@ def remove_event_coorganizer(user: User, inv_id: int) -> None:
             raise EventCoOrganizerError("You cannot remove this co-organizer")
 
     except EventCoOrganizer.DoesNotExist:
-        raise EventCoOrganizerError("You are not coorganizers")
+        raise EventCoOrganizerError("Accepted co-organizer not found")
 
 def set_event_coorganizer_role(user: User, inv_id: int, role: EventCoOrganizer.RoleType) -> EventCoOrganizer: 
     try:

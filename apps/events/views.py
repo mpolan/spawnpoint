@@ -2,8 +2,8 @@ from typing import Any
 from uuid import uuid4
 from django.utils import timezone
 from django.urls import reverse_lazy
-from django.shortcuts import get_object_or_404, redirect, render
-from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View, TemplateView
+from django.shortcuts import get_object_or_404, redirect
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
 from django.db.models import Q, F, Min, Prefetch
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
@@ -17,7 +17,7 @@ from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
 from .forms import CreateEventForm, EventDescriptionForm
 from .permissions import (
     can_view_event, can_edit_event,
-    can_edit_event_description,can_delete_event,
+    can_edit_event_description, can_delete_event,
     can_manage_coorganizers, can_remove_coorganizer,
     can_assign_coorganizer_role,
 )
@@ -103,8 +103,7 @@ class EventDetailView(DetailView):
 
     def get_object(self, queryset = None):
         event = super().get_object(queryset)
-        permissions = can_view_event(self.request.user, event)
-        if permissions:
+        if can_view_event(self.request.user, event):
             return event
         else:
             raise Http404()
@@ -176,7 +175,7 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
         pk = kwargs['pk']
 
         event_registration = get_object_or_404(
-            EventRegistration, 
+            EventRegistration.objects.select_related("occurrence__event"),
             occurrence_id=pk,
             user=user
         )
@@ -260,6 +259,9 @@ class EventCoOrganizerManageView(LoginRequiredMixin, DetailView):
     model = Event
     template_name='events/coorganizer_manage.html'
     context_object_name = "event"
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("organizer")
     
     def get_object(self, queryset=None):
         event = super().get_object(queryset)
@@ -347,7 +349,9 @@ class SendEventCoOrganizerRequestView(LoginRequiredMixin, View):
         
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
-        
+
+        if not can_manage_coorganizers(request.user, event):
+            return redirect("events:coorganizer-dashboard")
         return redirect("events:coorganizer-manage", slug=slug)
 
 class EventCoOrganizerDashboardView(LoginRequiredMixin, ListView):

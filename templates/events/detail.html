@@ -35,6 +35,7 @@
   <h2>Terminy wydarzenia</h2>
 
   {% for occurrence in event.occurrences.all %}
+    {% with available_slots=occurrence.available_slots %}
     <div>
       <h3>Termin #{{ forloop.counter }}</h3>
 
@@ -65,11 +66,11 @@
         </p>
       {% endif %}
 
-      {% if occurrence.is_full %}
+      {% if available_slots == 0 %}
         <p>Brak wolnych miejsc!</p>
       {% else %}
         <p>Wolne miejsca:
-          {{ occurrence.available_slots|default_if_none:'Bez limitu' }}</p>
+          {{ available_slots|default_if_none:'Bez limitu' }}</p>
       {% endif %}
 
       <p>Cena: {{ occurrence.price }} PLN</p>
@@ -89,7 +90,7 @@
           {% csrf_token %}
           <button type="submit">Wypisz się</button>
         </form>
-      {% elif occurrence.is_full %}
+      {% elif available_slots == 0 %}
         <p>Nie możesz się zapisać — brak wolnych miejsc.</p>
       {% elif user.is_authenticated %}
         <form action="{% url 'events:register' occurrence.pk %}" method="post">
@@ -104,6 +105,7 @@
 
       <hr />
     </div>
+    {% endwith %}
   {% empty %}
     <p>Brak zaplanowanych terminów.</p>
   {% endfor %}

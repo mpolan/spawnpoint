@@ -94,7 +94,7 @@ def can_assign_coorganizer_role(user: User, invitation: EventCoOrganizer, new_ro
         return False
 
     if new_role not in EventCoOrganizer.RoleType.values:
-        raise False
+        return False
     
     role = get_event_role(user, invitation.event)
 

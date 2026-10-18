@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import calendar_views
 
 app_name = 'events'
 
@@ -18,6 +19,9 @@ urlpatterns = [
     path('<slug:slug>/coorganizers/', views.EventCoOrganizerManageView.as_view(), name='coorganizer-manage'),
     path('<slug:slug>/coorganizers/invite/', views.SendEventCoOrganizerRequestView.as_view(), name='coorganizer-invite'),
 
+    # CALENDAR:
+    path('calendar/', calendar_views.EventCalendarView.as_view(), name='calendar'),
+    
     path('<slug:slug>/', views.EventDetailView.as_view(), name='detail'),
     path('<slug:slug>/publish', views.PublishEventView.as_view(), name='publish'),
     path('<slug:slug>/unpublish', views.UnPublishEventView.as_view(), name='unpublish'),

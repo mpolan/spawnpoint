@@ -116,6 +116,18 @@ class EventDetailView(DetailView):
         context['can_manage_coorganizers'] = can_manage_coorganizers(self.request.user, self.object)
         context['can_delete'] = can_delete_event(self.request.user, self.object)
         context['can_create_occurrence'] = can_edit_event(self.request.user, self.object)
+        context['can_cancel_occurrence'] = (
+            can_edit_event_description(self.request.user, self.object)
+            and EventOccurrence.objects.get(
+                occurrence__event=self.object,
+                # ...
+            )
+        )
+        context['can_restore_occurrence'] = (
+            can_edit_event_description(self.request.user, self.object)
+            and 1==1
+        )
+
         context['registered_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(
@@ -539,3 +551,35 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
 
     def get_success_url(self):
         return reverse_lazy("events:detail", kwargs={"slug": self.object.event.slug})
+
+
+class CancelEventOccurrenceView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        occurrence = get_object_or_404(
+            EventOccurrence.objects.select_related("event"),
+            pk=kwargs['pk']
+        )
+        if not can_edit_event(self.request.user, occurrence.event):
+            raise Http404()
+
+        if occurrence.status != EventOccurrence.StatusType.CANCELLED:
+            occurrence.status = EventOccurrence.StatusType.CANCELLED
+            occurrence.save(update_fields=["status"])
+
+        return redirect("events:detail", slug=occurrence.event.slug)
+
+class RestoreEventOccurrenceView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        occurrence = get_object_or_404(
+            EventOccurrence.objects.select_related("event"),
+            pk=kwargs['pk'],
+            starts_at__gte=timezone.now()
+        )
+        if not can_edit_event(self.request.user, occurrence.event):
+            raise Http404()
+
+        if occurrence.status != EventOccurrence.StatusType.SCHEDULED:
+            occurrence.status = EventOccurrence.StatusType.SCHEDULED
+            occurrence.save(update_fields=["status"])
+
+        return redirect("events:detail", slug=occurrence.event.slug)

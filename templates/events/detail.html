@@ -105,6 +105,19 @@
         {% if can_create_occurrence %}
           <a href="{% url 'events:update-event-occurrence' occurrence.pk %}">Edytuj Termin</a>
         {% endif %}
+        {% if can_manage_occurrences %}
+          {% if occurrence.status == 'SC' %}
+            <form action="{% url 'events:cancel-event-occurrence' occurrence.pk %}" method="post">
+              {% csrf_token %}
+              <button type="submit">Anuluj termin</button>
+            </form>
+          {% elif occurrence.status == 'CA' and occurrence.starts_at > now %}
+            <form action="{% url 'events:restore-event-occurrence' occurrence.pk %}" method="post">
+              {% csrf_token %}
+              <button type="submit">Przywróć termin</button>
+            </form>
+          {% endif %}
+        {% endif %}
         <hr />
       </div>
     {% endwith %}

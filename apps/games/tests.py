@@ -459,7 +459,7 @@ class ReviewDeleteViewTest(GamesInteractionTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(
             response,
-            "games/review_confirm_delete.html"
+            "confirm_delete.html"
         )
 
         self.assertTrue(

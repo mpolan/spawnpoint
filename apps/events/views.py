@@ -585,6 +585,16 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
     template_name='events/manage_event_occurrence.html'
     form_class = EventOccurrenceForm
 
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            self.event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)),
+                slug=kwargs['slug']
+            )
+            if not can_create_occurrence(request.user, self.event):
+                raise Http404()
+            return super().post(request, *args, **kwargs)
+
     def dispatch(self, request, *args, **kwargs):
         if self.request.user.is_anonymous:
             return super().dispatch(request, *args, **kwargs)
@@ -631,7 +641,13 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
             queryset = self.get_queryset()
 
         if self.request.method == "POST":
-            queryset = queryset.select_for_update(of=("self",))
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"), pk=self.kwargs['pk']
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)), pk=event_id
+            )
+            queryset = queryset.filter(event_id=event.pk).select_for_update(of=("self",))
 
         occurrence = super().get_object(queryset)
 
@@ -652,9 +668,15 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
 class CancelEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"), pk=kwargs['pk']
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)), pk=event_id
+            )
             occurrence = get_object_or_404(
                 EventOccurrence.objects.select_related("event").select_for_update(of=("self",)),
-                pk=kwargs['pk']
+                pk=kwargs['pk'], event_id=event.pk
             )
             if not can_cancel_occurrence(self.request.user, occurrence.event):
                 raise Http404()
@@ -668,9 +690,15 @@ class CancelEventOccurrenceView(LoginRequiredMixin, View):
 class RestoreEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"), pk=kwargs['pk']
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)), pk=event_id
+            )
             occurrence = get_object_or_404(
                 EventOccurrence.objects.select_related("event").select_for_update(of=("self",)),
-                pk=kwargs['pk']
+                pk=kwargs['pk'], event_id=event.pk
             )
             if not can_restore_occurrence(self.request.user, occurrence.event):
                 raise Http404()

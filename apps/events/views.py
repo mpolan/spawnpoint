@@ -14,12 +14,14 @@ from django.http import Http404
 from apps.accounts.models import User
 from apps.games.models import Game
 from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
-from .forms import CreateEventForm, EventDescriptionForm, EventOccurrenceForm
+from .forms import ModeratorEventOccurrenceForm, CreateEventForm, EventDescriptionForm, EventOccurrenceForm
 from .permissions import (
     can_view_event, can_edit_event,
     can_edit_event_description, can_delete_event,
     can_manage_coorganizers, can_remove_coorganizer,
     can_assign_coorganizer_role,
+    can_create_occurrence, can_edit_occurrence, can_fully_edit_occurrence,
+    can_cancel_occurrence, can_restore_occurrence,
 )
 from .services import (
     EventCoOrganizerError, send_event_coorganizer_request, 
@@ -115,18 +117,10 @@ class EventDetailView(DetailView):
         context['can_edit'] = can_edit_event_description(self.request.user, self.object)
         context['can_manage_coorganizers'] = can_manage_coorganizers(self.request.user, self.object)
         context['can_delete'] = can_delete_event(self.request.user, self.object)
-        context['can_create_occurrence'] = can_edit_event(self.request.user, self.object)
-        context['can_cancel_occurrence'] = (
-            can_edit_event_description(self.request.user, self.object)
-            and EventOccurrence.objects.get(
-                occurrence__event=self.object,
-                # ...
-            )
-        )
-        context['can_restore_occurrence'] = (
-            can_edit_event_description(self.request.user, self.object)
-            and 1==1
-        )
+        context['can_create_occurrence'] = can_create_occurrence(self.request.user, self.object)
+        context['can_edit_occurrence'] = can_edit_occurrence(self.request.user, self.object)
+        context['can_cancel_occurrence'] = can_cancel_occurrence(self.request.user, self.object)
+        context['can_restore_occurrence'] = can_restore_occurrence(self.request.user, self.object)
 
         context['registered_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
@@ -501,7 +495,7 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
             return super().dispatch(request, *args, **kwargs)
         
         self.event = get_object_or_404(Event, slug=self.kwargs['slug'])
-        if not can_edit_event(self.request.user, self.event):
+        if not can_create_occurrence(self.request.user, self.event):
             raise Http404()
 
         return super().dispatch(request, *args, **kwargs)
@@ -525,6 +519,14 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
     template_name='events/manage_event_occurrence.html'
     form_class = EventOccurrenceForm  
 
+    def get_queryset(self):
+        return super().get_queryset().select_related("event")
+
+    def get_form_class(self):
+        if can_fully_edit_occurrence(self.request.user, self.object.event):
+            return EventOccurrenceForm
+        return ModeratorEventOccurrenceForm
+
     def post(self, request, *args, **kwargs):
         with transaction.atomic():
             return super().post(request, *args, **kwargs)
@@ -538,7 +540,7 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
 
         occurrence = super().get_object(queryset)
 
-        if not can_edit_event(self.request.user, occurrence.event):
+        if not can_edit_occurrence(self.request.user, occurrence.event):
             raise Http404()
 
         return occurrence
@@ -555,31 +557,36 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
 
 class CancelEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
-        occurrence = get_object_or_404(
-            EventOccurrence.objects.select_related("event"),
-            pk=kwargs['pk']
-        )
-        if not can_edit_event(self.request.user, occurrence.event):
-            raise Http404()
+        with transaction.atomic():
+            occurrence = get_object_or_404(
+                EventOccurrence.objects.select_related("event").select_for_update(of=("self",)),
+                pk=kwargs['pk']
+            )
+            if not can_cancel_occurrence(self.request.user, occurrence.event):
+                raise Http404()
 
-        if occurrence.status != EventOccurrence.StatusType.CANCELLED:
-            occurrence.status = EventOccurrence.StatusType.CANCELLED
-            occurrence.save(update_fields=["status"])
+            if occurrence.status != EventOccurrence.StatusType.CANCELLED:
+                occurrence.status = EventOccurrence.StatusType.CANCELLED
+                occurrence.save(update_fields=["status"])
 
-        return redirect("events:detail", slug=occurrence.event.slug)
+            return redirect("events:detail", slug=occurrence.event.slug)
+
 
 class RestoreEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
-        occurrence = get_object_or_404(
-            EventOccurrence.objects.select_related("event"),
-            pk=kwargs['pk'],
-            starts_at__gte=timezone.now()
-        )
-        if not can_edit_event(self.request.user, occurrence.event):
-            raise Http404()
+        with transaction.atomic():
+            occurrence = get_object_or_404(
+                EventOccurrence.objects.select_related("event").select_for_update(of=("self",)),
+                pk=kwargs['pk']
+            )
+            if not can_restore_occurrence(self.request.user, occurrence.event):
+                raise Http404()
 
-        if occurrence.status != EventOccurrence.StatusType.SCHEDULED:
-            occurrence.status = EventOccurrence.StatusType.SCHEDULED
-            occurrence.save(update_fields=["status"])
+            if occurrence.starts_at <= timezone.now():
+                raise Http404()
 
-        return redirect("events:detail", slug=occurrence.event.slug)
+            if occurrence.status != EventOccurrence.StatusType.SCHEDULED:
+                occurrence.status = EventOccurrence.StatusType.SCHEDULED
+                occurrence.save(update_fields=["status"])
+
+            return redirect("events:detail", slug=occurrence.event.slug)

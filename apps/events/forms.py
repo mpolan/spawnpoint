@@ -1,7 +1,6 @@
 from datetime import timedelta
 from django import forms
 from django.utils import timezone
-from django.shortcuts import get_object_or_404
 
 from .models import Event, EventOccurrence, EventRegistration
 
@@ -65,3 +64,16 @@ class EventOccurrenceForm(forms.ModelForm):
     class Meta:
         model = EventOccurrence
         fields = ["starts_at", "ends_at", "capacity", "mode", "location", "meeting_url", "price"]
+
+
+class ModeratorEventOccurrenceForm(EventOccurrenceForm):
+    class Meta(EventOccurrenceForm.Meta):
+        fields = ["starts_at", "ends_at", "location", "meeting_url", "capacity"]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        old_capacity = self.instance.capacity
+        new_capacity = cleaned_data.get("capacity")
+        if new_capacity is not None and (old_capacity is None or new_capacity < old_capacity):
+            self.add_error("capacity", "Moderator może wyłącznie zwiększyć limit miejsc lub go znieść.")
+        return cleaned_data

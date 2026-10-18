@@ -6,7 +6,7 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
-from .models import Event, EventCoOrganizer, EventOccurrence
+from .models import Event, EventCoOrganizer, EventOccurrence, EventRegistration
 from .permissions import (
     can_manage_coorganizers, can_cancel_coorganizer_invitation,
     can_edit_event, can_edit_event_description, can_delete_event,
@@ -474,3 +474,170 @@ class CoOrganizerURLTests(SimpleTestCase):
                 match = resolve(url)
                 self.assertEqual(match.view_name, "events:" + name)
                 self.assertEqual(match.kwargs, kwargs)
+
+
+class OccurrenceManagementTests(EventRoleTestData):
+    def setUp(self):
+        self.occurrence = EventOccurrence.objects.create(
+            event=self.event, starts_at=timezone.now() + timedelta(days=2),
+            ends_at=timezone.now() + timedelta(days=2, hours=2),
+            capacity=10, mode=EventOccurrence.ModeType.IN_PERSON, location="Original", price=0,
+        )
+        self.url = reverse("events:update-event-occurrence", args=[self.occurrence.pk])
+        self.data = {
+            "starts_at": (timezone.now() + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M"),
+            "ends_at": (timezone.now() + timedelta(days=3, hours=2)).strftime("%Y-%m-%dT%H:%M"),
+            "capacity": 10, "mode": "IP", "location": "New location", "meeting_url": "", "price": "0",
+        }
+
+    def post_edit(self, user, **changes):
+        self.client.force_login(user)
+        return self.client.post(self.url, {**self.data, **changes})
+
+    def test_moderator_edits_dates_and_location_but_not_injected_fields(self):
+        old_start = self.occurrence.starts_at
+        self.client.force_login(self.moderator)
+        form = self.client.get(self.url).context["form"]
+        self.assertEqual(set(form.fields), {"starts_at", "ends_at", "location", "meeting_url", "capacity"})
+        response = self.post_edit(self.moderator, mode="ON", price="99")
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        self.occurrence.refresh_from_db()
+        self.assertGreater(self.occurrence.starts_at, old_start)
+        self.assertEqual(self.occurrence.location, "New location")
+        self.assertEqual(self.occurrence.mode, "IP")
+        self.assertEqual(self.occurrence.price, 0)
+
+    def test_moderator_capacity_transitions(self):
+        for old, new, allowed in ((10, 11, True), (10, 10, True), (10, 9, False),
+                                  (10, None, True), (None, 10, False), (None, None, True)):
+            with self.subTest(old=old, new=new):
+                EventOccurrence.objects.filter(pk=self.occurrence.pk).update(capacity=old)
+                response = self.post_edit(self.moderator, capacity="" if new is None else new)
+                self.assertEqual(response.status_code, 302 if allowed else 200)
+                if not allowed:
+                    self.assertIn("capacity", response.context["form"].errors)
+                self.occurrence.refresh_from_db()
+                self.assertEqual(self.occurrence.capacity, new if allowed else old)
+
+    def test_full_editors_can_change_mode_price_and_reduce_capacity(self):
+        for user in (self.staff, self.owner, self.admin):
+            with self.subTest(user=user.username):
+                EventOccurrence.objects.filter(pk=self.occurrence.pk).update(mode="IP", price=0, capacity=10)
+                response = self.post_edit(user, mode="ON", meeting_url="https://example.com/meeting", price="25", capacity=5)
+                self.assertEqual(response.status_code, 302)
+                self.occurrence.refresh_from_db()
+                self.assertEqual(self.occurrence.mode, "ON")
+                self.assertEqual(self.occurrence.price, 25)
+                self.assertEqual(self.occurrence.capacity, 5)
+
+    def test_price_locked_even_after_registration_cancelled(self):
+        EventRegistration.objects.create(occurrence=self.occurrence, user=self.outsider, status="CA")
+        for user in (self.staff, self.owner, self.admin):
+            with self.subTest(user=user.username):
+                response = self.post_edit(user, price="10")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("price", response.context["form"].errors)
+                self.occurrence.refresh_from_db()
+                self.assertEqual(self.occurrence.price, 0)
+
+    def test_capacity_cannot_drop_below_active_registrations(self):
+        for user in (self.outsider, self.invitee):
+            EventRegistration.objects.create(occurrence=self.occurrence, user=user)
+        EventRegistration.objects.create(occurrence=self.occurrence, user=self.default, status="CA")
+        for user in (self.staff, self.owner, self.admin):
+            with self.subTest(user=user.username):
+                response = self.post_edit(user, capacity=1)
+                self.assertIn("capacity", response.context["form"].errors)
+                self.occurrence.refresh_from_db()
+                self.assertEqual(self.occurrence.capacity, 10)
+        self.assertEqual(self.post_edit(self.owner, capacity=2).status_code, 302)
+
+    def test_required_location_and_online_url_validation_preserved(self):
+        for mode, missing in (("IP", "location"), ("ON", "meeting_url")):
+            EventOccurrence.objects.filter(pk=self.occurrence.pk).update(mode=mode)
+            for user in (self.owner, self.moderator):
+                with self.subTest(mode=mode, user=user.username):
+                    response = self.post_edit(user, mode=mode, location="", meeting_url="")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertTrue(response.context["form"].errors)
+                    self.assertFalse(response.context["form"].is_valid())
+
+    def test_cancel_restore_idempotent_and_preserve_registrations(self):
+        registration = EventRegistration.objects.create(occurrence=self.occurrence, user=self.outsider)
+        for user in (self.staff, self.owner, self.admin, self.moderator):
+            self.client.force_login(user)
+            for action, status in (("cancel", "CA"), ("restore", "SC")):
+                for repeat in range(2):
+                    with self.subTest(user=user.username, action=action, repeat=repeat):
+                        response = self.client.post(reverse("events:" + action + "-event-occurrence", args=[self.occurrence.pk]))
+                        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+                        self.occurrence.refresh_from_db()
+                        self.assertEqual(self.occurrence.status, status)
+                        registration.refresh_from_db()
+                        self.assertEqual(registration.status, EventRegistration.StatusType.REGISTERED)
+
+    def test_restore_started_and_finished_occurrences_denied(self):
+        self.client.force_login(self.moderator)
+        for end in (timezone.now() + timedelta(hours=1), timezone.now() - timedelta(minutes=1)):
+            EventOccurrence.objects.filter(pk=self.occurrence.pk).update(
+                starts_at=timezone.now() - timedelta(hours=2), ends_at=end, status="CA",
+            )
+            response = self.client.post(reverse("events:restore-event-occurrence", args=[self.occurrence.pk]))
+            self.assertEqual(response.status_code, 404)
+            self.occurrence.refresh_from_db()
+            self.assertEqual(self.occurrence.status, "CA")
+
+    def test_unauthorized_management_get_and_post(self):
+        for user in (self.default, self.outsider, self.invitee):
+            self.client.force_login(user)
+            for url in (self.url, reverse("events:create-event-occurrence", args=[self.event.slug])):
+                self.assertEqual(self.client.get(url).status_code, 404)
+                self.assertEqual(self.client.post(url, self.data).status_code, 404)
+            for action in ("cancel", "restore"):
+                self.assertEqual(self.client.post(reverse("events:" + action + "-event-occurrence", args=[self.occurrence.pk])).status_code, 404)
+        self.occurrence.refresh_from_db()
+        self.assertEqual(self.occurrence.location, "Original")
+        self.assertEqual(self.occurrence.status, "SC")
+        self.assertEqual(EventOccurrence.objects.count(), 1)
+
+    def test_unaccepted_moderator_has_no_management_rights(self):
+        for status in ("PN", "DC", "CA"):
+            EventCoOrganizer.objects.filter(pk=self.relations[self.moderator.username].pk).update(status=status)
+            self.assertEqual(self.post_edit(self.moderator).status_code, 404)
+            for action in ("cancel", "restore"):
+                response = self.client.post(reverse("events:" + action + "-event-occurrence", args=[self.occurrence.pk]))
+                self.assertEqual(response.status_code, 404)
+
+    def test_anonymous_management_redirects_and_status_actions_require_post(self):
+        urls = [self.url, reverse("events:create-event-occurrence", args=[self.event.slug])]
+        urls += [reverse("events:" + action + "-event-occurrence", args=[self.occurrence.pk]) for action in ("cancel", "restore")]
+        for url in urls:
+            self.assertRedirects(self.client.post(url, self.data), reverse("accounts:login") + "?next=" + url)
+        self.client.force_login(self.owner)
+        for url in urls[2:]:
+            self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_detail_actions_match_roles_and_status(self):
+        self.event.status = Event.StatusType.PUBLISHED
+        self.event.save(update_fields=["status"])
+        for user, create, edit in ((self.staff, True, True), (self.owner, True, True),
+                                   (self.admin, True, True), (self.moderator, False, True),
+                                   (self.default, False, False), (self.outsider, False, False), (None, False, False)):
+            if user is None:
+                self.client.logout()
+            else:
+                self.client.force_login(user)
+            for status, future in (("SC", True), ("CA", True), ("CA", False)):
+                with self.subTest(user=user, status=status, future=future):
+                    EventOccurrence.objects.filter(pk=self.occurrence.pk).update(
+                        status=status, starts_at=timezone.now() + timedelta(hours=1 if future else -1),
+                    )
+                    response = self.client.get(reverse("events:detail", args=[self.event.slug]))
+                    self.assertEqual(response.status_code, 200)
+                    for action, args, visible in (
+                        ("create", [self.event.slug], create), ("update", [self.occurrence.pk], edit),
+                        ("cancel", [self.occurrence.pk], edit and status == "SC"),
+                        ("restore", [self.occurrence.pk], edit and status == "CA" and future),
+                    ):
+                        assertion = self.assertContains if visible else self.assertNotContains
+                        assertion(response, reverse("events:" + action + "-event-occurrence", args=args))

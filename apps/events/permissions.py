@@ -114,3 +114,25 @@ def can_assign_coorganizer_role(user: User, invitation: EventCoOrganizer, new_ro
         if invitation.role in [EventCoOrganizer.RoleType.MODERATOR, EventCoOrganizer.RoleType.DEFAULT]:
             return new_role in [EventCoOrganizer.RoleType.MODERATOR, EventCoOrganizer.RoleType.DEFAULT]
     return False
+
+
+def can_create_occurrence(user: User, event: Event) -> bool:
+    return get_event_role(user, event) in ["STAFF", "OWNER", EventCoOrganizer.RoleType.ADMIN]
+
+
+def can_fully_edit_occurrence(user: User, event: Event) -> bool:
+    return get_event_role(user, event) in ["STAFF", "OWNER", EventCoOrganizer.RoleType.ADMIN]
+
+
+def can_edit_occurrence(user: User, event: Event) -> bool:
+    return get_event_role(user, event) in [
+        "STAFF", "OWNER", EventCoOrganizer.RoleType.ADMIN, EventCoOrganizer.RoleType.MODERATOR,
+    ]
+
+
+def can_cancel_occurrence(user: User, event: Event) -> bool:
+    return can_edit_occurrence(user, event)
+
+
+def can_restore_occurrence(user: User, event: Event) -> bool:
+    return can_edit_occurrence(user, event)

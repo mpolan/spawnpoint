@@ -21,6 +21,8 @@ urlpatterns = [
 
     # CALENDAR:
     path('calendar/', calendar_views.EventCalendarView.as_view(), name='calendar'),
+    path("calendar/feed/",calendar_views.EventCalendarFeedView.as_view(), name="calendar-feed"),
+
     
     path('<slug:slug>/', views.EventDetailView.as_view(), name='detail'),
     path('<slug:slug>/publish', views.PublishEventView.as_view(), name='publish'),

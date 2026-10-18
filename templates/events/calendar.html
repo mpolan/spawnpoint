@@ -11,6 +11,18 @@
 {% block content %}
   <h1>Kalendarz wydarzeń</h1>
 
+  <div>
+    <label for="calendar-category">Kategoria wydarzenia:</label>
+
+    <select id="calendar-category">
+      <option value="">Wszystkie</option>
+      <option value="RE">Regularne</option>
+      <option value="SP">Specjalne</option>
+    </select>
+  </div>
+
+  <div id="calendar" data-feed-url="{% url 'events:calendar-feed' %}"></div>
+
   <div id="calendar" data-feed-url="{% url 'events:calendar-feed' %}"></div>
 {% endblock %}
 
@@ -18,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/all/global.js"></script>
 
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/global.js"></script>
-  <script src='https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/locales/pl/global.js'></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/locales/pl/global.js"></script>
 
   <script src="{% static 'events/js/calendar.js' %}"></script>
 {% endblock %}

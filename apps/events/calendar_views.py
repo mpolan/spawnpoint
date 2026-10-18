@@ -15,6 +15,7 @@ class EventCalendarFeedView(View):
     def get(self, request, *args, **kwargs):
         start = parse_datetime(request.GET.get("start", ""))
         end = parse_datetime(request.GET.get("end", ""))
+        category = request.GET.get("category", "")
 
         if (
             start is None
@@ -27,7 +28,13 @@ class EventCalendarFeedView(View):
                 {"error": "Nieprawidłowy zakres dat."},
                 status=400,
             )
-
+        
+        if category not in ("", *Event.CategoryType.values):
+            return JsonResponse(
+                {"error": "Nieprawidłowa kategoria."},
+                status=400,
+            )
+        
         occurrences = EventOccurrence.objects.filter(
             event__status=Event.StatusType.PUBLISHED,
             status=EventOccurrence.StatusType.SCHEDULED,
@@ -35,6 +42,11 @@ class EventCalendarFeedView(View):
             ends_at__gt=start,
         ).select_related("event")
 
+        if category:
+            occurrences = occurrences.filter(
+                event__category=category
+            )
+        
         events = [
             {
                 "id": str(occurrence.pk),

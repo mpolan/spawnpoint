@@ -142,17 +142,29 @@ class EventRegistrationView(LoginRequiredMixin, View):
 
     def post(self, request, *args, **kwargs):
         with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"),
+                pk=kwargs['pk']
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)),
+                pk=event_id
+            )
+            if event.status != Event.StatusType.PUBLISHED:
+                raise Http404()
+
             occurrence = get_object_or_404(
                 EventOccurrence.objects
-                .select_related('event')
                 .select_for_update(of=("self", )),
                 pk=kwargs['pk'],
-                status=EventOccurrence.StatusType.SCHEDULED,
-                starts_at__gte=timezone.now(),
-                event__status=Event.StatusType.PUBLISHED
-            
+                event_id=event.pk
             )
-            event_slug = occurrence.event.slug
+            if (
+                occurrence.status != EventOccurrence.StatusType.SCHEDULED
+                or occurrence.starts_at <= timezone.now()
+            ):
+                raise Http404()
+            event_slug = event.slug
 
             registration = EventRegistration.objects.filter(
                 occurrence=occurrence,
@@ -200,80 +212,82 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
 
 class PublishEventView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
-        event = get_object_or_404(
-            Event,
-            slug=self.kwargs['slug']
-        )
-        if not can_publish_event(self.request.user, event):
-            raise Http404()
+        with transaction.atomic():
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)),
+                slug=self.kwargs['slug']
+            )
+            if not can_publish_event(self.request.user, event):
+                raise Http404()
 
-        if event.status == Event.StatusType.PUBLISHED:
-            messages.info(
+            if event.status == Event.StatusType.PUBLISHED:
+                messages.info(
+                    request,
+                    "Wydarzenie jest już opublikowane."
+                )
+                return redirect("events:detail", slug=event.slug)
+
+            occurrences = event.occurrences.filter(
+                status=EventOccurrence.StatusType.SCHEDULED,
+                starts_at__gt=timezone.now()
+            ).exists()
+
+            if not occurrences:
+                messages.error(
+                    request,
+                    "Nie można opublikować wydarzenia bez przynajmniej jednego przyszłego, zaplanowanego terminu."
+                )
+                return redirect("events:detail", slug=event.slug)
+
+            event.status = Event.StatusType.PUBLISHED
+            event.save(update_fields=['status', 'updated_at'])
+            messages.success(
                 request,
-                "Wydarzenie jest już opublikowane."
+                "Pomyślnie opublikowano wydarzenie."
             )
             return redirect("events:detail", slug=event.slug)
-        
-        occurrences = event.occurrences.filter(
-            status=EventOccurrence.StatusType.SCHEDULED,
-            starts_at__gt=timezone.now()
-        ).exists()
-        
-        if not occurrences:
-            messages.error(
-                request,
-                "Nie można opublikować wydarzenia bez przynajmniej jednego przyszłego, zaplanowanego terminu."
-            )
-            return redirect("events:detail", slug=event.slug)
 
-        event.status = Event.StatusType.PUBLISHED
-        event.save(update_fields=['status', 'updated_at'])
-        messages.success(
-            request,
-            "Pomyślnie opublikowano wydarzenie."
-        )
-        return redirect("events:detail", slug=event.slug)   
-         
 class UnPublishEventView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
-        event = get_object_or_404(
-            Event,
-            slug=self.kwargs['slug']
-        )
-        if not can_unpublish_event(self.request.user, event):
-            raise Http404()
+        with transaction.atomic():
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=('self',)),
+                slug=self.kwargs['slug']
+            )
+            if not can_unpublish_event(self.request.user, event):
+                raise Http404()
 
-        if event.status == Event.StatusType.DRAFT:
-            messages.info(
+            if event.status == Event.StatusType.DRAFT:
+                messages.info(
+                    request,
+                    "Wydarzenie już nie jest opublikowane."
+                )
+                return redirect("events:detail", slug=event.slug)
+
+            has_started_occurrence = event.occurrences.filter(
+                starts_at__lte=timezone.now()
+            ).exists()
+
+            has_active_registrations = EventRegistration.objects.filter(
+                occurrence__event=event,
+                status=EventRegistration.StatusType.REGISTERED
+            ).exists()
+
+            if has_started_occurrence or has_active_registrations:
+                messages.error(
+                    request,
+                    "Nie można wycofać publikacji wydarzenia, "
+                    "które już się rozpoczęło lub ma aktywnych uczestników."
+                )
+                return redirect("events:detail", slug=event.slug)
+
+            event.status = Event.StatusType.DRAFT
+            event.save(update_fields=['status', 'updated_at'])
+            messages.success(
                 request,
-                "Wydarzenie już nie jest opublikowane."
+                "Pomyślnie cofnięto publikację wydarzenia."
             )
             return redirect("events:detail", slug=event.slug)
-
-        has_started_occurrence = event.occurrences.filter(
-            starts_at__lte=timezone.now()
-        ).exists()
-
-        has_active_registrations = EventRegistration.objects.filter(
-            occurrence__event=event,
-            status=EventRegistration.StatusType.REGISTERED
-        ).exists()
-        
-        if has_started_occurrence or has_active_registrations:
-            messages.error(
-                request,
-                "Nie można wycofać publikacji wydarzenia, "
-                "które już się rozpoczęło lub ma aktywnych uczestników."
-            )
-            return redirect("events:detail", slug=event.slug)
-
-        event.status = Event.StatusType.DRAFT
-        event.save(update_fields=['status', 'updated_at'])
-        messages.success(
-            request,
-            "Pomyślnie cofnięto publikację wydarzenia."
-        )
-        return redirect("events:detail", slug=event.slug)        
 
 ##* ================================ ORGANIZERS: ================================
 

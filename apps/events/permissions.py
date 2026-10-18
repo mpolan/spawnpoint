@@ -47,6 +47,12 @@ def can_edit_event_description(user: User, event: Event) -> bool:
         EventCoOrganizer.RoleType.MODERATOR, 
     ]
 
+def can_publish_event(user: User, event: Event) -> bool:
+    return can_edit_event(user, event)
+
+def can_unpublish_event(user: User, event: Event) -> bool:
+    return can_publish_event(user, event)
+
 def can_delete_event(user: User, event: Event) -> bool:
     role = get_event_role(user, event)
 
@@ -76,7 +82,6 @@ def can_cancel_coorganizer_invitation(user: User, invitation: EventCoOrganizer) 
         return False
 
     return can_invite_coorganizer(user, invitation.event)
-
 
 def can_remove_coorganizer(user: User, invitation: EventCoOrganizer) -> bool:
 
@@ -115,24 +120,19 @@ def can_assign_coorganizer_role(user: User, invitation: EventCoOrganizer, new_ro
             return new_role in [EventCoOrganizer.RoleType.MODERATOR, EventCoOrganizer.RoleType.DEFAULT]
     return False
 
-
 def can_create_occurrence(user: User, event: Event) -> bool:
     return get_event_role(user, event) in ["STAFF", "OWNER", EventCoOrganizer.RoleType.ADMIN]
 
-
 def can_fully_edit_occurrence(user: User, event: Event) -> bool:
     return get_event_role(user, event) in ["STAFF", "OWNER", EventCoOrganizer.RoleType.ADMIN]
-
 
 def can_edit_occurrence(user: User, event: Event) -> bool:
     return get_event_role(user, event) in [
         "STAFF", "OWNER", EventCoOrganizer.RoleType.ADMIN, EventCoOrganizer.RoleType.MODERATOR,
     ]
 
-
 def can_cancel_occurrence(user: User, event: Event) -> bool:
     return can_edit_occurrence(user, event)
-
 
 def can_restore_occurrence(user: User, event: Event) -> bool:
     return can_edit_occurrence(user, event)

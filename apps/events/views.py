@@ -22,6 +22,7 @@ from .permissions import (
     can_assign_coorganizer_role,
     can_create_occurrence, can_edit_occurrence, can_fully_edit_occurrence,
     can_cancel_occurrence, can_restore_occurrence,
+    can_publish_event, can_unpublish_event
 )
 from .services import (
     EventCoOrganizerError, send_event_coorganizer_request, 
@@ -122,6 +123,9 @@ class EventDetailView(DetailView):
         context['can_cancel_occurrence'] = can_cancel_occurrence(self.request.user, self.object)
         context['can_restore_occurrence'] = can_restore_occurrence(self.request.user, self.object)
 
+        context['can_publish_event'] = can_publish_event(self.request.user, self.object)
+        context['can_unpublish_event'] = can_unpublish_event(self.request.user, self.object)
+
         context['registered_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(
@@ -194,7 +198,84 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
 
         return redirect("events:detail", slug=event_slug)
 
-## ================================ ORGANIZERS: ================================
+class PublishEventView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        event = get_object_or_404(
+            Event,
+            slug=self.kwargs['slug']
+        )
+        if not can_publish_event(self.request.user, event):
+            raise Http404()
+
+        if event.status == Event.StatusType.PUBLISHED:
+            messages.info(
+                request,
+                "Wydarzenie jest już opublikowane."
+            )
+            return redirect("events:detail", slug=event.slug)
+        
+        occurrences = event.occurrences.filter(
+            status=EventOccurrence.StatusType.SCHEDULED,
+            starts_at__gt=timezone.now()
+        ).exists()
+        
+        if not occurrences:
+            messages.error(
+                request,
+                "Nie można opublikować wydarzenia bez przynajmniej jednego przyszłego, zaplanowanego terminu."
+            )
+            return redirect("events:detail", slug=event.slug)
+
+        event.status = Event.StatusType.PUBLISHED
+        event.save(update_fields=['status', 'updated_at'])
+        messages.success(
+            request,
+            "Pomyślnie opublikowano wydarzenie."
+        )
+        return redirect("events:detail", slug=event.slug)   
+         
+class UnPublishEventView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        event = get_object_or_404(
+            Event,
+            slug=self.kwargs['slug']
+        )
+        if not can_unpublish_event(self.request.user, event):
+            raise Http404()
+
+        if event.status == Event.StatusType.DRAFT:
+            messages.info(
+                request,
+                "Wydarzenie już nie jest opublikowane."
+            )
+            return redirect("events:detail", slug=event.slug)
+
+        has_started_occurrence = event.occurrences.filter(
+            starts_at__lte=timezone.now()
+        ).exists()
+
+        has_active_registrations = EventRegistration.objects.filter(
+            occurrence__event=event,
+            status=EventRegistration.StatusType.REGISTERED
+        ).exists()
+        
+        if has_started_occurrence or has_active_registrations:
+            messages.error(
+                request,
+                "Nie można wycofać publikacji wydarzenia, "
+                "które już się rozpoczęło lub ma aktywnych uczestników."
+            )
+            return redirect("events:detail", slug=event.slug)
+
+        event.status = Event.StatusType.DRAFT
+        event.save(update_fields=['status', 'updated_at'])
+        messages.success(
+            request,
+            "Pomyślnie cofnięto publikację wydarzenia."
+        )
+        return redirect("events:detail", slug=event.slug)        
+
+##* ================================ ORGANIZERS: ================================
 
 class OrganizerRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
 
@@ -554,7 +635,6 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
     def get_success_url(self):
         return reverse_lazy("events:detail", kwargs={"slug": self.object.event.slug})
 
-
 class CancelEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         with transaction.atomic():
@@ -570,7 +650,6 @@ class CancelEventOccurrenceView(LoginRequiredMixin, View):
                 occurrence.save(update_fields=["status"])
 
             return redirect("events:detail", slug=occurrence.event.slug)
-
 
 class RestoreEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):

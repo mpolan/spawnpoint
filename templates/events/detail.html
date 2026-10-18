@@ -106,15 +106,15 @@
           <a href="{% url 'events:update-event-occurrence' occurrence.pk %}">Edytuj Termin</a>
         {% endif %}
         {% if can_cancel_occurrence and occurrence.status == 'SC' %}
-            <form action="{% url 'events:cancel-event-occurrence' occurrence.pk %}" method="post">
-              {% csrf_token %}
-              <button type="submit">Anuluj termin</button>
-            </form>
-          {% elif can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
-            <form action="{% url 'events:restore-event-occurrence' occurrence.pk %}" method="post">
-              {% csrf_token %}
-              <button type="submit">Przywróć termin</button>
-            </form>
+          <form action="{% url 'events:cancel-event-occurrence' occurrence.pk %}" method="post">
+            {% csrf_token %}
+            <button type="submit">Anuluj termin</button>
+          </form>
+        {% elif can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
+          <form action="{% url 'events:restore-event-occurrence' occurrence.pk %}" method="post">
+            {% csrf_token %}
+            <button type="submit">Przywróć termin</button>
+          </form>
         {% endif %}
         <hr />
       </div>
@@ -122,7 +122,18 @@
   {% empty %}
     <p>Brak zaplanowanych terminów.</p>
   {% endfor %}
-
+  {% if can_publish_event and event.status == 'DR' %}
+    <form action="{% url 'events:publish' event.slug %}" method="post">
+      {% csrf_token %}
+      <button type="submit">Opublikuj</button>
+    </form>
+  {% endif %}
+  {% if can_unpublish_event and event.status == 'PU' %}
+    <form action="{% url 'events:unpublish' event.slug %}" method="post">
+      {% csrf_token %}
+      <button type="submit">Cofnij publikację</button>
+    </form>
+  {% endif %}
   {% if can_edit %}
     <a href="{% url 'events:update-event' event.pk %}">Edytuj Event</a>
   {% endif %}

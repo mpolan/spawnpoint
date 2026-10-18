@@ -102,7 +102,9 @@
             <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Zaloguj się, aby zapisać się na wydarzenie.</a>
           </p>
         {% endif %}
-
+        {% if can_create_occurrence %}
+          <a href="{% url 'events:update-event-occurrence' occurrence.pk %}">Edytuj Termin</a>
+        {% endif %}
         <hr />
       </div>
     {% endwith %}

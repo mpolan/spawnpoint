@@ -481,7 +481,7 @@ class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
 ##* ================================ EVENT OCCURENCE: ================================
 
 class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
-    template_name='events/create_event_occurrence.html'
+    template_name='events/manage_event_occurrence.html'
     form_class = CreateEventOccurrenceForm
 
     def dispatch(self, request, *args, **kwargs):
@@ -500,7 +500,6 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
             
         return super().form_valid(form)
     
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['event_slug'] = self.event.slug
@@ -508,3 +507,24 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
 
     def get_success_url(self):
         return reverse_lazy("events:detail", kwargs={"slug": self.event.slug})
+
+class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
+    model = EventOccurrence
+    template_name='events/manage_event_occurrence.html'
+    form_class = CreateEventOccurrenceForm  
+
+    def get_object(self, queryset=None):
+        occurrence = super().get_object(queryset)
+        if can_edit_event(self.request.user, occurrence.event):
+            return occurrence
+        else:
+            raise Http404()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['event_slug'] = self.object.event.slug
+
+        return context
+
+    def get_success_url(self):
+        return reverse_lazy("events:detail", kwargs={"slug": self.object.event.slug})

@@ -35,7 +35,7 @@ class CreateEventOccurrenceForm(forms.ModelForm):
             format='%Y-%m-%dT%H:%M'
         )
     )
-    # capacity = forms.IntegerField()
+
     class Meta:
         model = EventOccurrence
         fields = ["starts_at", "ends_at", "capacity", "mode", "location", "meeting_url", "price"]

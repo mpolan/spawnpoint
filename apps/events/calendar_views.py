@@ -48,17 +48,20 @@ class EventCalendarFeedView(View):
             )
         
         events = [
-            {
-                "id": str(occurrence.pk),
-                "title": occurrence.event.title,
-                "start": occurrence.starts_at.isoformat(),
-                "end": occurrence.ends_at.isoformat(),
-                "url": reverse(
-                    "events:detail",
-                    kwargs={"slug": occurrence.event.slug},
-                ),
-            }
-            for occurrence in occurrences
-        ]
+        {
+            "id": str(occurrence.pk),
+            "title": occurrence.event.title,
+            "start": occurrence.starts_at.isoformat(),
+            "end": occurrence.ends_at.isoformat(),
+            "url": reverse(
+                "events:detail",
+                kwargs={"slug": occurrence.event.slug},
+            ),
+            "extendedProps": {
+                "category": occurrence.event.category,
+            },
+        }
+        for occurrence in occurrences
+    ]
 
         return JsonResponse(events, safe=False)

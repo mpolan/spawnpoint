@@ -14,7 +14,7 @@ from django.http import Http404
 from apps.accounts.models import User
 from apps.games.models import Game
 from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
-from .forms import CreateEventForm, EventDescriptionForm, CreateEventOccurrenceForm
+from .forms import CreateEventForm, EventDescriptionForm, EventOccurrenceForm
 from .permissions import (
     can_view_event, can_edit_event,
     can_edit_event_description, can_delete_event,
@@ -482,7 +482,7 @@ class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
 
 class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
     template_name='events/manage_event_occurrence.html'
-    form_class = CreateEventOccurrenceForm
+    form_class = EventOccurrenceForm
 
     def dispatch(self, request, *args, **kwargs):
         if self.request.user.is_anonymous:
@@ -511,14 +511,25 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
 class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
     model = EventOccurrence
     template_name='events/manage_event_occurrence.html'
-    form_class = CreateEventOccurrenceForm  
+    form_class = EventOccurrenceForm  
+
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            return super().post(request, *args, **kwargs)
 
     def get_object(self, queryset=None):
+        if queryset is None:
+            queryset = self.get_queryset()
+
+        if self.request.method == "POST":
+            queryset = queryset.select_for_update(of=("self",))
+
         occurrence = super().get_object(queryset)
-        if can_edit_event(self.request.user, occurrence.event):
-            return occurrence
-        else:
+
+        if not can_edit_event(self.request.user, occurrence.event):
             raise Http404()
+
+        return occurrence
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

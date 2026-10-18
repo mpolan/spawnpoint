@@ -1,8 +1,9 @@
 from datetime import timedelta
 from django import forms
 from django.utils import timezone
+from django.shortcuts import get_object_or_404
 
-from .models import Event, EventOccurrence
+from .models import Event, EventOccurrence, EventRegistration
 
 class CreateEventForm(forms.ModelForm):
     description = forms.CharField(widget=forms.Textarea(attrs={"rows": 4}), max_length=300, required=False)
@@ -18,7 +19,7 @@ class EventDescriptionForm(forms.ModelForm):
 
 #* ==================== Event Occurrence ====================
 
-class CreateEventOccurrenceForm(forms.ModelForm):
+class EventOccurrenceForm(forms.ModelForm):
     starts_at = forms.DateTimeField(
         label="Data i godzina rozpoczęcia",
         initial=lambda: timezone.now(),
@@ -36,6 +37,31 @@ class CreateEventOccurrenceForm(forms.ModelForm):
         )
     )
 
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.instance.pk is None:
+            return cleaned_data
+
+        registrations = EventRegistration.objects.filter(
+            occurrence=self.instance
+        )
+
+        if registrations.exists():
+            old_price = EventOccurrence.objects.get(pk=self.instance.pk).price
+            new_price = cleaned_data.get("price")
+            if new_price is not None and new_price != old_price:
+                self.add_error("price", f"Nie można zmienić ceny po pierwszym zapisie. ({old_price})")
+
+            registered_count = registrations.filter(
+                status=EventRegistration.StatusType.REGISTERED
+            ).count()
+            new_capacity = cleaned_data.get("capacity")
+
+            if new_capacity is not None:
+                if new_capacity < registered_count:
+                    self.add_error("capacity", f"Limit miejsc nie może być mniejszy niż liczba zapisanych uczestników. ({registered_count})")
+        return cleaned_data
+        
     class Meta:
         model = EventOccurrence
         fields = ["starts_at", "ends_at", "capacity", "mode", "location", "meeting_url", "price"]

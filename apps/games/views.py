@@ -161,6 +161,7 @@ class UpdateRatingView(LoginRequiredMixin, UpdateView):
 
 class DeleteRatingView(LoginRequiredMixin, DeleteView):
     model = Review
+    template_name='confirm_delete.html'
 
     def get_queryset(self):
         return Review.objects.filter(user=self.request.user)

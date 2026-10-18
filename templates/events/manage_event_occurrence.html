@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Zapisz</button>
+  </form>
+  <hr />
+  <a href="{% url 'events:detail' event_slug%}">&lt; Back</a>
+{% endblock %}

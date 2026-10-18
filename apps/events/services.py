@@ -1,0 +1,154 @@
+from django.utils import timezone
+from django.db import transaction
+
+from .models import Event, EventCoOrganizer
+from .permissions import (
+    can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role,
+    can_cancel_coorganizer_invitation,
+)
+from apps.accounts.models import User
+
+class EventCoOrganizerError(Exception):
+    pass
+
+
+def send_event_coorganizer_request(
+    event: Event,
+    sender: User,
+    receiver_username: str
+) -> EventCoOrganizer:
+
+    try:
+        receiver = User.objects.get(username=receiver_username)
+    except User.DoesNotExist:
+        raise EventCoOrganizerError("User does not exist")
+
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event.pk)
+
+        if not can_invite_coorganizer(sender, event):
+            raise EventCoOrganizerError("You cannot invite co-organizers to this event")
+
+        if receiver.pk == sender.pk:
+            raise EventCoOrganizerError("You cannot invite yourself")
+
+        if receiver.pk == event.organizer_id:
+            raise EventCoOrganizerError(
+                "Main organizer cannot become a co-organizer"
+            )
+
+        existing_request = (
+            EventCoOrganizer.objects
+            .select_for_update()
+            .filter(event=event, receiver=receiver)
+            .first()
+        )
+
+        # New invitation
+        if existing_request is None:
+            return EventCoOrganizer.objects.create(
+                event=event,
+                sender=sender,
+                receiver=receiver
+            )
+
+        # Existing invitation
+        status = existing_request.status
+
+        if status == EventCoOrganizer.InvitationStatus.PENDING:
+            raise EventCoOrganizerError("Invitation is already sent")
+
+        if status == EventCoOrganizer.InvitationStatus.ACCEPTED:
+            raise EventCoOrganizerError(
+                "User is already a co-organizer"
+            )
+
+        if status in (
+            EventCoOrganizer.InvitationStatus.DECLINED,
+            EventCoOrganizer.InvitationStatus.CANCELLED
+        ):
+            existing_request.status = EventCoOrganizer.InvitationStatus.PENDING
+            existing_request.sender = sender
+            existing_request.role = EventCoOrganizer.RoleType.DEFAULT
+
+            existing_request.save(
+                update_fields=["status", "sender", "role", "updated_at"]
+            )
+            return existing_request
+        
+        raise EventCoOrganizerError("Unknown invitation status")
+
+def accept_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrganizer: 
+    with transaction.atomic():
+        updated = EventCoOrganizer.objects.filter(
+            pk=inv_id, receiver=receiver,
+            status=EventCoOrganizer.InvitationStatus.PENDING
+        ).update(
+            status=EventCoOrganizer.InvitationStatus.ACCEPTED,
+            updated_at=timezone.now()
+        )
+
+        if updated == 0:
+            raise EventCoOrganizerError("Pending invitation not found or permission denied")
+        return EventCoOrganizer.objects.get(pk=inv_id)
+    
+def decline_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrganizer:
+    with transaction.atomic():
+        updated = EventCoOrganizer.objects.filter(
+            pk=inv_id, receiver=receiver,
+            status=EventCoOrganizer.InvitationStatus.PENDING
+        ).update(
+            status=EventCoOrganizer.InvitationStatus.DECLINED,
+            updated_at=timezone.now()
+        )
+
+        if updated == 0:
+            raise EventCoOrganizerError("Pending invitation not found or permission denied")
+        return EventCoOrganizer.objects.get(pk=inv_id) 
+
+def cancel_event_coorganizer_request(sender: User, inv_id: int) -> EventCoOrganizer: 
+    with transaction.atomic():
+        try:
+            invitation = (
+                EventCoOrganizer.objects
+                .select_related("event")
+                .select_for_update(of=("self",))
+                .get(pk=inv_id)
+            )
+        except EventCoOrganizer.DoesNotExist:
+            raise EventCoOrganizerError("Invitation not found or permission denied")
+
+        if not can_cancel_coorganizer_invitation(sender, invitation):
+            raise EventCoOrganizerError("Invitation not found or permission denied")
+
+        invitation.status = EventCoOrganizer.InvitationStatus.CANCELLED
+        invitation.save(update_fields=["status", "updated_at"])
+        return invitation
+
+def remove_event_coorganizer(user: User, inv_id: int) -> None:
+    try:        
+        invitation = EventCoOrganizer.objects.select_related("event").get(
+            pk=inv_id,
+            status=EventCoOrganizer.InvitationStatus.ACCEPTED
+        )
+        if can_remove_coorganizer(user, invitation):
+            invitation.delete()
+        else:
+            raise EventCoOrganizerError("You cannot remove this co-organizer")
+
+    except EventCoOrganizer.DoesNotExist:
+        raise EventCoOrganizerError("Accepted co-organizer not found")
+
+def set_event_coorganizer_role(user: User, inv_id: int, role: EventCoOrganizer.RoleType) -> EventCoOrganizer: 
+    try:
+        invitation = EventCoOrganizer.objects.select_related('event').get(pk=inv_id)
+    except EventCoOrganizer.DoesNotExist:
+        raise EventCoOrganizerError("Co-organizer does not exist")
+
+    if not can_assign_coorganizer_role(user, invitation, new_role=role):
+        raise EventCoOrganizerError("You cannot assign that role to that user")
+
+    if invitation.role != role:
+        invitation.role = role
+        invitation.save(update_fields=['role', 'updated_at'])
+    return invitation

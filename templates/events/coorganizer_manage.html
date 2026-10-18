@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <a href="{% url 'events:detail' event.slug %}">← Powrót do wydarzenia</a>
+
+  <h1>Zarządzaj współorganizatorami</h1>
+  <h2>{{ event.title }}</h2>
+
+  <p>
+    Główny organizator:
+    <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a>
+  </p>
+
+  <hr />
+
+  <section>
+    <h2>Dodaj współorganizatora</h2>
+
+    <form method="get" action="{% url 'events:coorganizer-manage' event.slug %}">
+      <label for="q">Wyszukaj użytkownika:</label>
+      <input type="search" id="q" name="q" value="{{ q_value }}" placeholder="Username lub nazwa" />
+      <button type="submit">Szukaj</button>
+    </form>
+
+    {% if q_value %}
+      <h3>Wyniki wyszukiwania</h3>
+
+      <ul>
+        {% for profile_user in profile_users %}
+          <li>
+            <a href="{% url 'accounts:detail' profile_user.username %}">{{ profile_user.get_display_name }}</a>
+            (@{{ profile_user.username }})<form method="post" action="{% url 'events:coorganizer-invite' event.slug %}">
+              {% csrf_token %}
+              <input type="hidden" name="username" value="{{ profile_user.username }}" />
+              <button type="submit">Zaproś</button>
+            </form>
+          </li>
+        {% empty %}
+          <li>Nie znaleziono użytkowników.</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+
+  <hr />
+
+  <section>
+    <h2>Aktywni współorganizatorzy</h2>
+
+    <ul>
+      {% for item in coorganizers %}
+        <li>
+          <a href="{% url 'accounts:detail' item.invitation.receiver.username %}">{{ item.invitation.receiver.get_display_name }}</a>
+          (@{{ item.invitation.receiver.username }})<p>Aktualna rola: {{ item.invitation.get_role_display }}</p>
+
+          {% if item.can_remove %}
+            <form action="{% url 'events:coorganizer-remove' item.invitation.pk %}" method="post">
+              {% csrf_token %}
+
+              {% if request.user.pk == item.invitation.receiver_id %}
+                <button type="submit">Zrezygnuj</button>
+              {% else %}
+                <button type="submit">Usuń</button>
+              {% endif %}
+            </form>
+          {% endif %}
+
+          {% if item.available_roles %}
+            <form action="{% url 'events:coorganizer-role' item.invitation.pk %}" method="post">
+              {% csrf_token %}
+
+              <label for="role-{{ item.invitation.pk }}">Zmień rolę:</label>
+
+              <select name="role" id="role-{{ item.invitation.pk }}" required>
+                {% for role_value, role_label in item.available_roles %}
+                  {% if role_value == item.invitation.role %}
+                    <option value="{{ role_value }}" selected>{{ role_label }}</option>
+                  {% else %}
+                    <option value="{{ role_value }}">{{ role_label }}</option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+
+              <button type="submit">Zastosuj</button>
+            </form>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li>Brak współorganizatorów.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <hr />
+
+  <section>
+    <h2>Oczekujące zaproszenia</h2>
+
+    <ul>
+      {% for invitation in sent_requests %}
+        <li>
+          <a href="{% url 'accounts:detail' invitation.receiver.username %}">{{ invitation.receiver.get_display_name }}</a>
+          (@{{ invitation.receiver.username }})
+
+          — Oczekuje na odpowiedź
+
+          <small>Wysłano: {{ invitation.updated_at|date:'d.m.Y H:i' }}</small>
+          <form method="post" action="{% url 'events:coorganizer-cancel' invitation.pk %}">
+            {% csrf_token %}
+            <button type="submit">Anuluj zaproszenie</button>
+          </form>
+        </li>
+      {% empty %}
+        <li>Brak oczekujących zaproszeń.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

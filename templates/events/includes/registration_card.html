@@ -1,0 +1,70 @@
+
+{% with occurrence=registration.occurrence event=registration.occurrence.event %}
+<article>
+    <h3>
+        <a href="{% url 'events:detail' event.slug %}">
+            {{ event.title }}
+        </a>
+    </h3>
+
+    <p>Kategoria: {{ event.get_category_display }}</p>
+
+    <p>
+        Organizator:
+        <a href="{% url 'accounts:detail' event.organizer.username %}">
+            {{ event.organizer.get_display_name }}
+        </a>
+    </p>
+
+    <p>
+        Początek:
+        {{ occurrence.starts_at|date:"d.m.Y H:i" }}
+    </p>
+
+    <p>
+        Koniec:
+        {{ occurrence.ends_at|date:"d.m.Y H:i" }}
+    </p>
+
+    <p>Tryb: {{ occurrence.get_mode_display }}</p>
+
+    {% if occurrence.location %}
+        <p>Lokalizacja: {{ occurrence.location }}</p>
+    {% endif %}
+
+    <p>Cena: {{ occurrence.price|floatformat:2 }} PLN</p>
+
+    <h4>Status zapisu</h4>
+
+    {% if registration.status == 'CA' %}
+        <p>Wypisano się z wydarzenia.</p>
+
+    {% elif occurrence.status == 'CA' %}
+        <p>Termin został anulowany przez organizatora.</p>
+
+    {% elif occurrence.ends_at <= now %}
+        <p>Wydarzenie zakończone.</p>
+
+    {% elif occurrence.starts_at <= now %}
+        <p>Wydarzenie trwa.</p>
+
+    {% else %}
+        <p>Jesteś zapisany — wydarzenie nadchodzące.</p>
+    {% endif %}
+
+    {% if registration.status == 'RE' and occurrence.status == 'SC' and occurrence.starts_at > now %}
+        <form method="post" action="{% url 'events:unregister' occurrence.pk %}">
+            {% csrf_token %}
+            <button type="submit">Wypisz się</button>
+        </form>
+    {% endif %}
+
+    <p>
+        <a href="{% url 'events:detail' event.slug %}">
+            Zobacz szczegóły wydarzenia
+        </a>
+    </p>
+
+    <hr>
+</article>
+{% endwith %}

@@ -711,3 +711,43 @@ class RestoreEventOccurrenceView(LoginRequiredMixin, View):
                 occurrence.save(update_fields=["status"])
 
             return redirect("events:detail", slug=occurrence.event.slug)
+
+##* ================================ MY EVENTS: ================================
+
+class MyEvenRegistrationView(LoginRequiredMixin, ListView):
+    model = EventRegistration
+    template_name="events/my_registrations.html"
+
+    def get_queryset(self):
+        qs = super().get_queryset().select_related("occurrence__event__organizer")
+        qs = qs.filter(user=self.request.user)
+        return qs.order_by("occurrence__starts_at")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        now = timezone.now()
+
+        upcomming = []
+        history = []
+        cancelled = []
+
+        registrations = list(context['object_list'])
+
+        for registration in registrations:
+            occurrence = registration.occurrence
+            if (
+                registration.status == EventRegistration.StatusType.CANCELLED
+                or occurrence.status == EventOccurrence.StatusType.CANCELLED
+            ):
+                cancelled.append(registration)
+            elif occurrence.ends_at > now:
+                upcomming.append(registration)
+            else:
+                history.append(registration)
+        
+        context['upcomming_registrations'] = upcomming
+        context['history_registrations'] = history[::-1]
+        context['cancelled_registrations'] = cancelled[::-1]
+        context["now"] = now
+        
+        return context

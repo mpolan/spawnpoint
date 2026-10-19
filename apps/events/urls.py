@@ -23,7 +23,9 @@ urlpatterns = [
     path('calendar/', calendar_views.EventCalendarView.as_view(), name='calendar'),
     path("calendar/feed/",calendar_views.EventCalendarFeedView.as_view(), name="calendar-feed"),
 
-    
+    # MY EVENTS:
+    path('my-registrations/', views.MyEvenRegistrationView.as_view(), name='my-registrations'),
+
     path('<slug:slug>/', views.EventDetailView.as_view(), name='detail'),
     path('<slug:slug>/publish', views.PublishEventView.as_view(), name='publish'),
     path('<slug:slug>/unpublish', views.UnPublishEventView.as_view(), name='unpublish'),

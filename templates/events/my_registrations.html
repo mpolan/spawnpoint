@@ -1,0 +1,48 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Moje zapisy{% endblock %}
+
+{% block content %}
+<h1>Moje zapisy</h1>
+
+<section>
+    <h2>Nadchodzące i trwające</h2>
+
+    {% for registration in upcoming_registrations %}
+        {% include "events/includes/registration_card.html" %}
+    {% empty %}
+        <p>Nie masz żadnych nadchodzących wydarzeń.</p>
+    {% endfor %}
+</section>
+
+<hr>
+
+<section>
+    <h2>Historia wydarzeń</h2>
+
+    {% for registration in history_registrations %}
+        {% include "events/includes/registration_card.html" %}
+    {% empty %}
+        <p>Nie masz jeszcze historii wydarzeń.</p>
+    {% endfor %}
+</section>
+
+<hr>
+
+<section>
+    <h2>Anulowane i wypisane</h2>
+
+    {% for registration in cancelled_registrations %}
+        {% include "events/includes/registration_card.html" %}
+    {% empty %}
+        <p>Brak anulowanych terminów i zapisów.</p>
+    {% endfor %}
+</section>
+
+<p>
+    <a href="{% url 'events:list' %}">
+        Przeglądaj wydarzenia
+    </a>
+</p>
+{% endblock %}

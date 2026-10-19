@@ -194,21 +194,54 @@ class EventRegistrationView(LoginRequiredMixin, View):
 class EventRegistrationCancelView(LoginRequiredMixin, View):
 
     def post(self, request, *args, **kwargs):
-        user = request.user
-        pk = kwargs['pk']
+        occurrence_id = kwargs['pk']
 
-        event_registration = get_object_or_404(
-            EventRegistration.objects.select_related("occurrence__event"),
-            occurrence_id=pk,
-            user=user
-        )
-        event_slug = event_registration.occurrence.event.slug
-        
-        event_registration.status = EventRegistration.StatusType.CANCELLED
-        event_registration.save()
-        messages.success(request, "Wypisano się z wydarzenia.")
+        with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"),
+                pk=occurrence_id
+            ).event_id
 
-        return redirect("events:detail", slug=event_slug)
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)),
+                pk=event_id
+            )
+
+            occurrence = get_object_or_404(
+                EventOccurrence.objects.select_for_update(of=('self',)),
+                pk=occurrence_id,
+                event_id=event.pk
+            )
+
+            registration = get_object_or_404(
+                EventRegistration.objects.select_for_update(of=('self',)),
+                occurrence=occurrence,
+                user=request.user
+            )
+
+            if registration.status == EventRegistration.StatusType.CANCELLED:
+                messages.info(request, "Zapis został już anulowany")
+            elif occurrence.status == EventOccurrence.StatusType.CANCELLED:
+                messages.error(
+                    request,
+                    "Nie można wypisać się z anulowanego terminu."
+                )
+
+            elif occurrence.starts_at <= timezone.now():
+                messages.error(
+                    request,
+                    "Nie można wypisać się po rozpoczęciu wydarzenia."
+                )
+
+            else:
+                registration.status = EventRegistration.StatusType.CANCELLED
+                registration.save(update_fields=['status', 'updated_at'])
+                messages.success(
+                    request,
+                    "Pomyślnie wypisano się z wydarzenia."
+                )
+
+        return redirect("events:detail", slug=event.slug)
 
 class PublishEventView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -711,3 +744,43 @@ class RestoreEventOccurrenceView(LoginRequiredMixin, View):
                 occurrence.save(update_fields=["status"])
 
             return redirect("events:detail", slug=occurrence.event.slug)
+
+##* ================================ MY EVENTS: ================================
+
+class MyEvenRegistrationView(LoginRequiredMixin, ListView):
+    model = EventRegistration
+    template_name="events/my_registrations.html"
+
+    def get_queryset(self):
+        qs = super().get_queryset().select_related("occurrence__event__organizer")
+        qs = qs.filter(user=self.request.user)
+        return qs.order_by("occurrence__starts_at")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        now = timezone.now()
+
+        upcoming = []
+        history = []
+        cancelled = []
+
+        registrations = list(context['object_list'])
+
+        for registration in registrations:
+            occurrence = registration.occurrence
+            if (
+                registration.status == EventRegistration.StatusType.CANCELLED
+                or occurrence.status == EventOccurrence.StatusType.CANCELLED
+            ):
+                cancelled.append(registration)
+            elif occurrence.ends_at > now:
+                upcoming.append(registration)
+            else:
+                history.append(registration)
+        
+        context['upcoming_registrations'] = upcoming
+        context['history_registrations'] = history[::-1]
+        context['cancelled_registrations'] = cancelled[::-1]
+        context["now"] = now
+        
+        return context

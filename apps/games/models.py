@@ -2,12 +2,26 @@ from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from apps.accounts.models import User
 
+class PlatformFamily(models.Model):
+    name = models.CharField(max_length=50)
+    slug = models.SlugField(unique=True)
+
+    def __str__(self):
+        return self.name
+    
+    class Meta:
+        verbose_name_plural = "PlatformFamilies"
+
 class Platform(models.Model):
     name = models.CharField(max_length=50)
     slug = models.SlugField(unique=True)
+
+    igdb_id = models.PositiveBigIntegerField(unique=True, null=True, blank=True)
+    family = models.ForeignKey(PlatformFamily, on_delete=models.PROTECT, null=True, blank=True)
     
     def __str__(self):
-            return self.name
+        return self.name
+    
     class Meta:
         verbose_name_plural = "Plaforms"
 

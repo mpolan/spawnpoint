@@ -142,8 +142,8 @@ LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
+IGDB_CLIENT_ID = os.environ.get("IGDB_CLIENT_ID")
+IGDB_CLIENT_SECRET = os.environ.get("IGDB_CLIENT_SECRET")
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

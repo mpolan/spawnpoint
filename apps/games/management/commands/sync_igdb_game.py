@@ -1,8 +1,13 @@
+import requests
+
 from django.core.management.base import BaseCommand, CommandError
 from apps.games.services.igdb_importer import sync_igdb_game, IGDBImportError
 
 class Command(BaseCommand):
-    help = "..."
+    help = (
+        "Synchronize an existing local game with IGDB. "
+        "Use --local-id to link a game during its first synchronization."
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -11,7 +16,7 @@ class Command(BaseCommand):
             help="IGDB game ID"
         )
         parser.add_argument(
-            "--local_id",
+            "--local-id",
             default=None,
             type=int,
             help="Local game ID"
@@ -21,10 +26,13 @@ class Command(BaseCommand):
         self.stdout.write("Preparing do sync game...")
         igdb_id = options["igdb_id"]
         local_id = options["local_id"]
+        
+        if igdb_id <= 0:
+            raise CommandError("IGDB ID must be a positive integer.")
 
         try:
             game = sync_igdb_game(igdb_id, local_id)
-        except IGDBImportError as exc:
+        except (IGDBImportError, requests.RequestException) as exc:
             raise CommandError(str(exc)) from exc
 
         self.stdout.write(

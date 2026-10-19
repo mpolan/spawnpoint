@@ -8,9 +8,6 @@
 <p><a href="{% url 'games:list' %}">Zobacz gry</a></p>
 <p><a href="{% url 'accounts:list' %}">Zobacz innych użytkowników</a></p>
 <p><a href="{% url 'events:coorganizer-dashboard' %}">Dashboarda Współogranizatora</a></p>
-{% if user.is_authenticated %}
-    <p><a href="{% url 'accounts:me' %}">Moje konto</a></p>
-{% endif %}
 
 <h2>Gry</h2>
 <p>Lista gier, gatunki, platformy oraz podstawowe informacje o tytułach.</p>

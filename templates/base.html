@@ -23,12 +23,16 @@
         <li>
           <a href="{% url 'events:list' %}">Wydarzenia</a>
         </li>
+        <li>
+          <a href="{% url 'events:calendar' %}">Kalendarz</a>
+        </li>
         <li>Aktualności</li>
       </ul>
       {% if user.is_authenticated %}
         <p>{{ user.get_display_name }}</p>
         <a href="{% url 'accounts:me' %}">Moje konto</a>
         <a href="{% url 'accounts:friends_dashboard' %}">Znajomi</a>
+        <a href="{% url 'events:my-registrations' %}">Moje zapisy</a>
         <form action="{% url 'accounts:logout' %}" method="post">
           {% csrf_token %}
           <button type="submit">Wyloguj</button>
@@ -68,6 +72,7 @@
       <p>SpawnPoint &copy; 2026</p>
     </footer>
     {% block extra_js %}
+
     {% endblock %}
   </body>
 </html>

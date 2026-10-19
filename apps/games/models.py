@@ -35,28 +35,66 @@ class Genre(models.Model):
     class Meta:
         verbose_name_plural = "Genres"
 
+
 class Game(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
     description = models.TextField(blank=True)
     release_date = models.DateField(blank=True, null=True)
-    cover_image = models.ImageField(upload_to='games/covers/', blank=True, null=True)
-    platforms = models.ManyToManyField(Platform, related_name='games')
-    genres = models.ManyToManyField(Genre, related_name='games')
+    cover_image = models.ImageField(
+        upload_to="games/covers/",
+        blank=True,
+        null=True
+    )
+    platforms = models.ManyToManyField(Platform, related_name="games")
+    genres = models.ManyToManyField(Genre, related_name="games")
     developer = models.CharField(max_length=120)
     publisher = models.CharField(max_length=120)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # ==================== IGDB ====================
+
+    igdb_id = models.PositiveBigIntegerField(
+        unique=True,
+        null=True,
+        blank=True
+    )
+    igdb_rating = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+    igdb_aggregated_rating = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+    igdb_cover_id = models.CharField(
+        max_length=100,
+        blank=True
+    )
+    igdb_updated_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+    igdb_synced_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
     def average_rating(self):
-        ratings = self.reviews.values_list('rating', flat=True)
+        ratings = self.reviews.values_list("rating", flat=True)
         return round(sum(ratings) / len(ratings), 1) if ratings else None
-    
+
     def __str__(self):
         return self.title
-    
+
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
     
 class Review(models.Model):
     game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name='reviews')

@@ -727,7 +727,7 @@ class MyEvenRegistrationView(LoginRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         now = timezone.now()
 
-        upcomming = []
+        upcoming = []
         history = []
         cancelled = []
 
@@ -741,11 +741,11 @@ class MyEvenRegistrationView(LoginRequiredMixin, ListView):
             ):
                 cancelled.append(registration)
             elif occurrence.ends_at > now:
-                upcomming.append(registration)
+                upcoming.append(registration)
             else:
                 history.append(registration)
         
-        context['upcomming_registrations'] = upcomming
+        context['upcoming_registrations'] = upcoming
         context['history_registrations'] = history[::-1]
         context['cancelled_registrations'] = cancelled[::-1]
         context["now"] = now

@@ -28,7 +28,9 @@ class Platform(models.Model):
 class Genre(models.Model):
     name = models.CharField(max_length=50)
     slug = models.SlugField(unique=True)
-    
+
+    #* IGDB:
+    igdb_id = models.PositiveBigIntegerField(unique=True, null=True, blank=True)
     def __str__(self):
             return self.name
     
@@ -56,35 +58,12 @@ class Game(models.Model):
 
     # ==================== IGDB ====================
 
-    igdb_id = models.PositiveBigIntegerField(
-        unique=True,
-        null=True,
-        blank=True
-    )
-    igdb_rating = models.DecimalField(
-        max_digits=5,
-        decimal_places=2,
-        null=True,
-        blank=True
-    )
-    igdb_aggregated_rating = models.DecimalField(
-        max_digits=5,
-        decimal_places=2,
-        null=True,
-        blank=True
-    )
-    igdb_cover_id = models.CharField(
-        max_length=100,
-        blank=True
-    )
-    igdb_updated_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
-    igdb_synced_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
+    igdb_id = models.PositiveBigIntegerField(unique=True,null=True, blank=True)
+    igdb_rating = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    igdb_aggregated_rating = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    igdb_cover_id = models.CharField(max_length=100, blank=True)
+    igdb_updated_at = models.DateTimeField(null=True, blank=True)
+    igdb_synced_at = models.DateTimeField(null=True, blank=True)
 
     def average_rating(self):
         ratings = self.reviews.values_list("rating", flat=True)

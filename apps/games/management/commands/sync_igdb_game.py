@@ -21,11 +21,6 @@ class Command(BaseCommand):
             type=int,
             help="Local game ID"
         )
-        parser.add_argument(
-            "--with-addons",
-            action="store_true",
-            help="Accepted for compatibility; add-ons are synchronized by default",
-        )
 
     def handle(self, *args, **options):
         self.stdout.write("Preparing do sync game...")
@@ -37,7 +32,7 @@ class Command(BaseCommand):
 
         try:
             game = sync_igdb_game(
-                igdb_id, local_id, with_addons=True
+                igdb_id, local_id
             )
         except (IGDBImportError, requests.RequestException) as exc:
             raise CommandError(str(exc)) from exc

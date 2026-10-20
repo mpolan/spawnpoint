@@ -1,111 +1,46 @@
-
 {% extends 'base.html' %}
 
+{% block title %}Gracze{% endblock %}
+
 {% block content %}
-  <style>
-    .users-list {
-      list-style: none;
-      padding: 0;
-      max-width: 700px;
-    }
+  <header class="page-heading">
+    <h1>Gracze</h1>
+    <p>Wyszukaj osoby ze społeczności SpawnPoint.</p>
+  </header>
 
-    .user-card {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 12px;
-      margin-bottom: 12px;
-      border: 1px solid #ccc;
-      border-radius: 8px;
-    }
-
-    .user-avatar {
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      object-fit: cover;
-    }
-
-    .avatar-placeholder {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      background: #ddd;
-      color: #333;
-      font-size: 24px;
-      font-weight: bold;
-    }
-
-    .user-info {
-      flex: 1;
-    }
-
-    .user-info p {
-      margin: 4px 0;
-    }
-  </style>
-
-  <h1>Użytkownicy</h1>
-
-  <form action="{% url 'accounts:list' %}" method="get">
-    <label for="user-search">Wyszukaj użytkownika:</label>
-    <input
-      type="text"
-      id="user-search"
-      name="q"
-      value="{{ q_value }}"
-      placeholder="Username lub nazwa"
-    />
-    <button type="submit">Szukaj</button>
-
-    {% if q_value %}
-      <a href="{% url 'accounts:list' %}">Wyczyść filtry</a>
-    {% endif %}
+  <form action="{% url 'accounts:list' %}" method="get" class="surface surface-body mb-4">
+    <label class="form-label" for="user-search">Nazwa lub login</label>
+    <div class="d-flex flex-wrap gap-2">
+      <input class="form-control flex-grow-1" type="search" id="user-search" name="q" value="{{ q_value }}" placeholder="Wpisz nazwę gracza" />
+      <button class="btn btn-accent" type="submit">Szukaj</button>
+      {% if q_value %}<a class="btn btn-outline-light" href="{% url 'accounts:list' %}">Wyczyść</a>{% endif %}
+    </div>
   </form>
-
-  <hr />
 
   {% if user.is_authenticated %}
     {% if profile_users %}
-      <ul class="users-list">
+      <ul class="collection-list">
         {% for profile_user in profile_users %}
-          <li class="user-card">
-            <a href="{% url 'accounts:detail' profile_user.username %}">
+          <li class="list-entry d-flex flex-wrap align-items-center gap-3">
+            <a href="{% url 'accounts:detail' profile_user.username %}" aria-label="Profil: {{ profile_user.get_display_name }}">
               {% if profile_user.avatar %}
-                <img
-                  class="user-avatar"
-                  src="{{ profile_user.avatar.url }}"
-                  alt="Avatar {{ profile_user.username }}"
-                />
+                <img class="avatar" src="{{ profile_user.avatar.url }}" alt="Avatar {{ profile_user.username }}" />
               {% else %}
-                <span class="avatar-placeholder">
-                  {{ profile_user.get_display_name|first|upper }}
-                </span>
+                <span class="avatar-placeholder">{{ profile_user.get_display_name|first|upper }}</span>
               {% endif %}
             </a>
-
-            <div class="user-info">
-              <strong>
-                <a href="{% url 'accounts:detail' profile_user.username %}">
-                  {{ profile_user.get_display_name }}
-                </a>
-              </strong>
-              <p>@{{ profile_user.username }}</p>
+            <div class="flex-grow-1">
+              <h2><a href="{% url 'accounts:detail' profile_user.username %}">{{ profile_user.get_display_name }}</a></h2>
+              <p class="quiet mb-0">@{{ profile_user.username }}</p>
             </div>
-
-            <a href="{% url 'accounts:detail' profile_user.username %}">
-              Zobacz profil
-            </a>
+            <a class="btn btn-outline-light btn-sm" href="{% url 'accounts:detail' profile_user.username %}">Zobacz profil</a>
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p>Nie znaleziono użytkowników.</p>
+      <p class="surface surface-body quiet">Nie znaleziono graczy.</p>
     {% endif %}
   {% else %}
-    <p>Zaloguj się, aby przeglądać użytkowników.</p>
+    <p class="surface surface-body">Zaloguj się, aby przeglądać profile graczy.</p>
   {% endif %}
 {% endblock %}

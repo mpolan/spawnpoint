@@ -1,29 +1,35 @@
-
 {% extends 'base.html' %}
 
+{% block title %}Wydarzenia{% endblock %}
+
 {% block content %}
-<h1>Wydarzenia</h1>
-<a href="{% url 'events:my-registrations' %}">Moje Zapisy</a>
-{% if user_is_organizer %}
-<a href="{% url 'events:create-event' %}">Dodaj Event</a>
-{% endif %}
-{% for event in events %}
-  <div>
-    <h2>
-      <a href="{% url 'events:detail' event.slug %}">
-        {{ event.title }}
-      </a>
-    </h2>
+  <header class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div><h1>Wydarzenia</h1><p>Spotkania graczy i wspólne sesje.</p></div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-light" href="{% url 'events:my-registrations' %}">Moje zapisy</a>
+      {% if user_is_organizer %}<a class="btn btn-accent" href="{% url 'events:create-event' %}">Utwórz wydarzenie</a>{% endif %}
+    </div>
+  </header>
 
-    <p>{{ event.description|truncatewords:30 }}</p>
-    <p>Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></p>
-    <p>Kategoria: {{ event.get_category_display }}</p>
-    <p>Cykliczność: {{ event.get_recurrence_display }}</p>
-    <p>Najbliższe wydarzenie: {{event.nearest_start}}</p>
-    <hr>
+  <div class="d-grid gap-3">
+    {% for event in events %}
+      <article class="surface surface-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+          <div>
+            <h2 class="h4 mb-2"><a href="{% url 'events:detail' event.slug %}">{{ event.title }}</a></h2>
+            <p class="quiet">{{ event.description|truncatewords:30 }}</p>
+          </div>
+          <span class="meta-tag">{{ event.get_status_display }}</span>
+        </div>
+        <div class="event-meta">
+          <span>Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></span>
+          <span>{{ event.get_category_display }}</span>
+          <span>{{ event.get_recurrence_display }}</span>
+          {% if event.nearest_start %}<span>Następny termin: {{ event.nearest_start|date:'d.m.Y H:i' }}</span>{% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <p class="surface surface-body quiet">Brak wydarzeń do wyświetlenia.</p>
+    {% endfor %}
   </div>
-{% empty %}
-  <p>Brak wydarzeń do wyświetlenia.</p>
-{% endfor %}
-
 {% endblock %}

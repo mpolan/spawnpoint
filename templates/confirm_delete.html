@@ -1,7 +1,14 @@
-<form method="post">
-  {% csrf_token %}
+{% extends 'base.html' %}
 
-  <p>Are you sure you want to delete "{{ object }}"?</p>
+{% block title %}Potwierdź usunięcie{% endblock %}
 
-  <input type="submit" value="Confirm" />
-</form>
+{% block content %}
+  <section class="surface surface-body form-panel">
+    <h1 class="h3">Potwierdź usunięcie</h1>
+    <p>Czy na pewno chcesz usunąć „{{ object }}”?</p>
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <button class="btn btn-danger" type="submit">Usuń</button>
+    </form>
+  </section>
+{% endblock %}

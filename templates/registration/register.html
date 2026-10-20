@@ -3,37 +3,30 @@
 {% block title %}Rejestracja{% endblock %}
 
 {% block content %}
-<h1>Utwórz konto</h1>
-<p>Dołącz do społeczności SpawnPoint.</p>
-
-<form method="post">
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-        <ul role="alert">
-            {% for error in form.non_field_errors %}
-                <li>{{ error }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-    {% for field in form %}
-        <div>
-            <label for="{{ field.id_for_label }}">
-                {{ field.label }}
-                {% if field.field.required %}*{% endif %}
-            </label>
-            {{ field }}
-            {% if field.help_text %}
-                <div>{{ field.help_text|safe }}</div>
-            {% endif %}
-            {% if field.errors %}
-                {% for error in field.errors %}
-                    <p>{{ error }}</p>
-                {% endfor %}
-            {% endif %}
+  <section class="surface surface-body form-panel mx-auto">
+    <header class="page-heading">
+      <h1>Utwórz konto</h1>
+      <p>Dołącz do społeczności SpawnPoint.</p>
+    </header>
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label for="{{ field.id_for_label }}" class="form-label">
+            {{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}
+          </label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
         </div>
-    {% endfor %}
-    <button type="submit">Zarejestruj się</button>
-</form>
-
-<p>Masz już konto? <a href="{% url 'accounts:login' %}">Zaloguj się</a></p>
+      {% endfor %}
+      <div class="form-actions">
+        <button class="btn btn-accent" type="submit">Zarejestruj się</button>
+        <span class="quiet">Masz już konto? <a href="{% url 'accounts:login' %}">Zaloguj się</a></span>
+      </div>
+    </form>
+  </section>
 {% endblock %}

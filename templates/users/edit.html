@@ -3,34 +3,30 @@
 {% block title %}Edycja konta{% endblock %}
 
 {% block content %}
-<h1>Edycja profilu</h1>
-<p>Zaktualizuj informacje o swoim koncie i ustawienia widoczności.</p>
-
-<form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-        <ul role="alert">
-            {% for error in form.non_field_errors %}
-                <li>{{ error }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-    {% for field in form %}
-        <div>
-            <label for="{{ field.id_for_label }}">
-                {{ field.label }}
-                {% if field.field.required %}*{% endif %}
-            </label>
-            {{ field }}
-            {% if field.help_text %}
-                <div>{{ field.help_text }}</div>
-            {% endif %}
-            {% for error in field.errors %}
-                <p>{{ error }}</p>
-            {% endfor %}
+  <section class="surface surface-body form-panel">
+    <header class="page-heading">
+      <h1>Edycja profilu</h1>
+      <p>Zaktualizuj informacje o koncie i ustawienia widoczności.</p>
+    </header>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label for="{{ field.id_for_label }}" class="form-label">
+            {{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}
+          </label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
         </div>
-    {% endfor %}
-    <a href="{% url 'accounts:me' %}">Anuluj</a>
-    <button type="submit">Zapisz zmiany</button>
-</form>
+      {% endfor %}
+      <div class="form-actions">
+        <button class="btn btn-accent" type="submit">Zapisz zmiany</button>
+        <a class="btn btn-outline-light" href="{% url 'accounts:me' %}">Anuluj</a>
+      </div>
+    </form>
+  </section>
 {% endblock %}

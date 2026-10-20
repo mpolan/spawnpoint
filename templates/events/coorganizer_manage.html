@@ -1,118 +1,78 @@
 {% extends 'base.html' %}
 
+{% block title %}Współorganizatorzy · {{ event.title }}{% endblock %}
+
 {% block content %}
-  <a href="{% url 'events:detail' event.slug %}">← Powrót do wydarzenia</a>
+  <p><a href="{% url 'events:detail' event.slug %}">Wróć do wydarzenia</a></p>
+  <header class="page-heading">
+    <h1>Zespół wydarzenia</h1>
+    <p>{{ event.title }} · organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></p>
+  </header>
 
-  <h1>Zarządzaj współorganizatorami</h1>
-  <h2>{{ event.title }}</h2>
-
-  <p>
-    Główny organizator:
-    <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a>
-  </p>
-
-  <hr />
-
-  <section>
-    <h2>Dodaj współorganizatora</h2>
-
-    <form method="get" action="{% url 'events:coorganizer-manage' event.slug %}">
-      <label for="q">Wyszukaj użytkownika:</label>
-      <input type="search" id="q" name="q" value="{{ q_value }}" placeholder="Username lub nazwa" />
-      <button type="submit">Szukaj</button>
+  <section class="surface surface-body">
+    <h2 class="section-title">Dodaj współorganizatora</h2>
+    <form class="mb-3" method="get" action="{% url 'events:coorganizer-manage' event.slug %}">
+      <label class="form-label" for="q">Wyszukaj gracza</label>
+      <div class="d-flex flex-wrap gap-2">
+        <input class="form-control flex-grow-1" type="search" id="q" name="q" value="{{ q_value }}" placeholder="Login lub nazwa" />
+        <button class="btn btn-accent" type="submit">Szukaj</button>
+      </div>
     </form>
-
     {% if q_value %}
-      <h3>Wyniki wyszukiwania</h3>
-
-      <ul>
+      <h3 class="h6">Wyniki wyszukiwania</h3>
+      <ul class="collection-list">
         {% for profile_user in profile_users %}
-          <li>
-            <a href="{% url 'accounts:detail' profile_user.username %}">{{ profile_user.get_display_name }}</a>
-            (@{{ profile_user.username }})<form method="post" action="{% url 'events:coorganizer-invite' event.slug %}">
-              {% csrf_token %}
-              <input type="hidden" name="username" value="{{ profile_user.username }}" />
-              <button type="submit">Zaproś</button>
-            </form>
+          <li class="list-entry d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span><a href="{% url 'accounts:detail' profile_user.username %}">{{ profile_user.get_display_name }}</a> <span class="quiet">@{{ profile_user.username }}</span></span>
+            <form class="inline-form" method="post" action="{% url 'events:coorganizer-invite' event.slug %}">{% csrf_token %}<input type="hidden" name="username" value="{{ profile_user.username }}" /><button class="btn btn-outline-light btn-sm" type="submit">Zaproś</button></form>
           </li>
-        {% empty %}
-          <li>Nie znaleziono użytkowników.</li>
-        {% endfor %}
+        {% empty %}<li class="list-entry quiet">Nie znaleziono graczy.</li>{% endfor %}
       </ul>
     {% endif %}
   </section>
 
-  <hr />
-
-  <section>
-    <h2>Aktywni współorganizatorzy</h2>
-
-    <ul>
+  <section class="section-block">
+    <h2 class="section-title">Aktywni współorganizatorzy</h2>
+    <ul class="collection-list">
       {% for item in coorganizers %}
-        <li>
-          <a href="{% url 'accounts:detail' item.invitation.receiver.username %}">{{ item.invitation.receiver.get_display_name }}</a>
-          (@{{ item.invitation.receiver.username }})<p>Aktualna rola: {{ item.invitation.get_role_display }}</p>
-
-          {% if item.can_remove %}
-            <form action="{% url 'events:coorganizer-remove' item.invitation.pk %}" method="post">
-              {% csrf_token %}
-
-              {% if request.user.pk == item.invitation.receiver_id %}
-                <button type="submit">Zrezygnuj</button>
-              {% else %}
-                <button type="submit">Usuń</button>
+        <li class="list-entry">
+          <div class="d-flex flex-wrap justify-content-between gap-3">
+            <div><a href="{% url 'accounts:detail' item.invitation.receiver.username %}">{{ item.invitation.receiver.get_display_name }}</a> <span class="quiet">@{{ item.invitation.receiver.username }}</span><p class="quiet small mb-0 mt-1">Rola: {{ item.invitation.get_role_display }}</p></div>
+            <div class="d-flex flex-wrap gap-2 align-items-start">
+              {% if item.can_remove %}
+                <form class="inline-form" action="{% url 'events:coorganizer-remove' item.invitation.pk %}" method="post">
+                  {% csrf_token %}
+                  {% if request.user.pk == item.invitation.receiver_id %}<button class="btn btn-outline-light btn-sm" type="submit">Zrezygnuj</button>{% else %}<button class="btn btn-outline-light btn-sm" type="submit">Usuń</button>{% endif %}
+                </form>
               {% endif %}
-            </form>
-          {% endif %}
-
-          {% if item.available_roles %}
-            <form action="{% url 'events:coorganizer-role' item.invitation.pk %}" method="post">
-              {% csrf_token %}
-
-              <label for="role-{{ item.invitation.pk }}">Zmień rolę:</label>
-
-              <select name="role" id="role-{{ item.invitation.pk }}" required>
-                {% for role_value, role_label in item.available_roles %}
-                  {% if role_value == item.invitation.role %}
-                    <option value="{{ role_value }}" selected>{{ role_label }}</option>
-                  {% else %}
-                    <option value="{{ role_value }}">{{ role_label }}</option>
-                  {% endif %}
-                {% endfor %}
-              </select>
-
-              <button type="submit">Zastosuj</button>
-            </form>
-          {% endif %}
+              {% if item.available_roles %}
+                <form class="inline-form" action="{% url 'events:coorganizer-role' item.invitation.pk %}" method="post">
+                  {% csrf_token %}
+                  <label class="visually-hidden" for="role-{{ item.invitation.pk }}">Zmień rolę</label>
+                  <select class="form-select form-select-sm" name="role" id="role-{{ item.invitation.pk }}" required>
+                    {% for role_value, role_label in item.available_roles %}
+                      {% if role_value == item.invitation.role %}<option value="{{ role_value }}" selected>{{ role_label }}</option>{% else %}<option value="{{ role_value }}">{{ role_label }}</option>{% endif %}
+                    {% endfor %}
+                  </select>
+                  <button class="btn btn-outline-light btn-sm mt-2" type="submit">Zastosuj</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
         </li>
-      {% empty %}
-        <li>Brak współorganizatorów.</li>
-      {% endfor %}
+      {% empty %}<li class="list-entry quiet">Brak współorganizatorów.</li>{% endfor %}
     </ul>
   </section>
 
-  <hr />
-
-  <section>
-    <h2>Oczekujące zaproszenia</h2>
-
-    <ul>
+  <section class="section-block">
+    <h2 class="section-title">Oczekujące zaproszenia</h2>
+    <ul class="collection-list">
       {% for invitation in sent_requests %}
-        <li>
-          <a href="{% url 'accounts:detail' invitation.receiver.username %}">{{ invitation.receiver.get_display_name }}</a>
-          (@{{ invitation.receiver.username }})
-
-          — Oczekuje na odpowiedź
-
-          <small>Wysłano: {{ invitation.updated_at|date:'d.m.Y H:i' }}</small>
-          <form method="post" action="{% url 'events:coorganizer-cancel' invitation.pk %}">
-            {% csrf_token %}
-            <button type="submit">Anuluj zaproszenie</button>
-          </form>
+        <li class="list-entry d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div><a href="{% url 'accounts:detail' invitation.receiver.username %}">{{ invitation.receiver.get_display_name }}</a> <span class="quiet">@{{ invitation.receiver.username }}</span><p class="quiet small mb-0 mt-1">Oczekuje na odpowiedź · Wysłano: {{ invitation.updated_at|date:'d.m.Y H:i' }}</p></div>
+          <form class="inline-form" method="post" action="{% url 'events:coorganizer-cancel' invitation.pk %}">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Anuluj zaproszenie</button></form>
         </li>
-      {% empty %}
-        <li>Brak oczekujących zaproszeń.</li>
-      {% endfor %}
+      {% empty %}<li class="list-entry quiet">Brak oczekujących zaproszeń.</li>{% endfor %}
     </ul>
   </section>
 {% endblock %}

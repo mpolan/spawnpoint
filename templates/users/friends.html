@@ -1,75 +1,74 @@
-
 {% extends 'base.html' %}
 
+{% block title %}Znajomi{% endblock %}
+
 {% block content %}
-  {% for friend in friends %}
-    {% if friend.sender.id == user.id %}
-      <a href="{% url 'accounts:detail' friend.receiver.username %}">
-        {% if friend.receiver.avatar %}
-          <img width="100" height="100" src="{{ friend.receiver.avatar.url }}" alt="Avatar użytkownika {{ friend.receiver.get_display_name }}"/>
-        {% else %}
-          <p>{{ friend.receiver.get_display_name|first|upper }}</p>
-        {% endif %}
-      </a>
-      <a href="{% url 'accounts:detail' friend.receiver.username %}">
-        <p>{{ friend.receiver.get_display_name }}</p>
-      </a>
-    {% elif friend.receiver.id == user.id %}
-      <a href="{% url 'accounts:detail' friend.sender.username %}">
-        {% if friend.sender.avatar %}
-          <img width="100" height="100" src="{{ friend.sender.avatar.url }}" alt="Avatar użytkownika {{ friend.sender.get_display_name }}" />
-        {% else %}
-          <p>{{ friend.sender.get_display_name|first|upper }}</p>
-        {% endif %}
-      </a>
-      <a href="{% url 'accounts:detail' friend.sender.username %}">
-        <p>{{ friend.sender.get_display_name }}</p>
-      </a>
-    {% endif %}
-    <form method="post" action="{% url 'accounts:remove_friend' friend.pk %}"
-          onsubmit="return confirm('Czy na pewno chcesz usunąć tego użytkownika ze znajomych?');">
-      {% csrf_token %}
-      <button type="submit">Usuń znajomego</button>
-    </form>
-  {% endfor %}
+  <header class="page-heading">
+    <h1>Znajomi</h1>
+    <p>Kontakty i zaproszenia do społeczności.</p>
+  </header>
 
-  <h2>received</h2>
-  {% for received_request in received_requests %}
-    <a href="{% url 'accounts:detail' received_request.sender.username %}">
-      {% if received_request.sender.avatar %}
-        <img width="100" height="100" src="{{ received_request.sender.avatar.url }}" alt="Avatar użytkownika {{ received_request.sender.get_display_name }}" />
-      {% else %}
-        <p>{{ received_request.sender.get_display_name|first|upper }}</p>
-      {% endif %}
-    </a>
-    <a href="{% url 'accounts:detail' received_request.sender.username %}">
-      <p>{{ received_request.sender.get_display_name }}</p>
-    </a>
-    <form method="post" action="{% url 'accounts:accept_friend_request' received_request.pk %}">
-      {% csrf_token %}
-      <button type="submit">Zaakceptuj zaproszenie</button>
-    </form>
-    <form method="post" action="{% url 'accounts:decline_friend_request' received_request.pk %}">
-      {% csrf_token %}
-      <button type="submit">Odrzuć zaproszenie</button>
-    </form>
-  {% endfor %}
+  <section class="section-block">
+    <h2 class="section-title">Twoi znajomi</h2>
+    <ul class="collection-list">
+      {% for friend in friends %}
+        {% if friend.sender.id == user.id %}
+          {% with friend_user=friend.receiver %}
+            <li class="list-entry d-flex flex-wrap align-items-center gap-3">
+              <a href="{% url 'accounts:detail' friend_user.username %}">
+                {% if friend_user.avatar %}<img class="avatar" src="{{ friend_user.avatar.url }}" alt="Avatar {{ friend_user.get_display_name }}" />{% else %}<span class="avatar-placeholder">{{ friend_user.get_display_name|first|upper }}</span>{% endif %}
+              </a>
+              <a class="flex-grow-1" href="{% url 'accounts:detail' friend_user.username %}">{{ friend_user.get_display_name }}</a>
+              <form class="inline-form" method="post" action="{% url 'accounts:remove_friend' friend.pk %}" onsubmit="return confirm('Czy na pewno chcesz usunąć tę osobę ze znajomych?');">
+                {% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Usuń znajomego</button>
+              </form>
+            </li>
+          {% endwith %}
+        {% elif friend.receiver.id == user.id %}
+          {% with friend_user=friend.sender %}
+            <li class="list-entry d-flex flex-wrap align-items-center gap-3">
+              <a href="{% url 'accounts:detail' friend_user.username %}">
+                {% if friend_user.avatar %}<img class="avatar" src="{{ friend_user.avatar.url }}" alt="Avatar {{ friend_user.get_display_name }}" />{% else %}<span class="avatar-placeholder">{{ friend_user.get_display_name|first|upper }}</span>{% endif %}
+              </a>
+              <a class="flex-grow-1" href="{% url 'accounts:detail' friend_user.username %}">{{ friend_user.get_display_name }}</a>
+              <form class="inline-form" method="post" action="{% url 'accounts:remove_friend' friend.pk %}" onsubmit="return confirm('Czy na pewno chcesz usunąć tę osobę ze znajomych?');">
+                {% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Usuń znajomego</button>
+              </form>
+            </li>
+          {% endwith %}
+          {% endif %}
+      {% empty %}
+        <li class="list-entry quiet">Nie masz jeszcze znajomych.</li>
+      {% endfor %}
+    </ul>
+  </section>
 
-  <h2>sent</h2>
-  {% for sent_request in sent_requests %}
-    <a href="{% url 'accounts:detail' sent_request.receiver.username %}">
-      {% if sent_request.receiver.avatar %}
-        <img width="100" height="100" src="{{ sent_request.receiver.avatar.url }}" alt="Avatar użytkownika {{ sent_request.receiver.get_display_name }}" />
-      {% else %}
-        <p>{{ sent_request.receiver.get_display_name|first|upper }}</p>
-      {% endif %}
-    </a>
-    <a href="{% url 'accounts:detail' sent_request.receiver.username %}">
-      <p>{{ sent_request.receiver.get_display_name }}</p>
-    </a>
-    <form method="post" action="{% url 'accounts:cancel_friend_request' sent_request.pk %}">
-      {% csrf_token %}
-      <button type="submit">Anuluj zaproszenie</button>
-    </form>
-  {% endfor %}
+  <section class="section-block">
+    <h2 class="section-title">Otrzymane zaproszenia</h2>
+    <ul class="collection-list">
+      {% for received_request in received_requests %}
+        <li class="list-entry d-flex flex-wrap align-items-center gap-3">
+          <a class="flex-grow-1" href="{% url 'accounts:detail' received_request.sender.username %}">{{ received_request.sender.get_display_name }} <span class="quiet">@{{ received_request.sender.username }}</span></a>
+          <form class="inline-form" method="post" action="{% url 'accounts:accept_friend_request' received_request.pk %}">{% csrf_token %}<button class="btn btn-accent btn-sm" type="submit">Akceptuj</button></form>
+          <form class="inline-form" method="post" action="{% url 'accounts:decline_friend_request' received_request.pk %}">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Odrzuć</button></form>
+        </li>
+      {% empty %}
+        <li class="list-entry quiet">Brak oczekujących zaproszeń.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="section-block">
+    <h2 class="section-title">Wysłane zaproszenia</h2>
+    <ul class="collection-list">
+      {% for sent_request in sent_requests %}
+        <li class="list-entry d-flex flex-wrap align-items-center gap-3">
+          <a class="flex-grow-1" href="{% url 'accounts:detail' sent_request.receiver.username %}">{{ sent_request.receiver.get_display_name }} <span class="quiet">@{{ sent_request.receiver.username }}</span></a>
+          <form class="inline-form" method="post" action="{% url 'accounts:cancel_friend_request' sent_request.pk %}">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Anuluj zaproszenie</button></form>
+        </li>
+      {% empty %}
+        <li class="list-entry quiet">Brak wysłanych zaproszeń.</li>
+      {% endfor %}
+    </ul>
+  </section>
 {% endblock %}

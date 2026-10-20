@@ -1,11 +1,16 @@
 {% extends 'base.html' %}
 
-{% block content %}
-    <h2>Edytuj recenzję</h2>
+{% block title %}Edytuj recenzję{% endblock %}
 
+{% block content %}
+  <section class="surface surface-body form-panel">
+    <header class="page-heading"><h1>Edytuj recenzję</h1></header>
     <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Zapisz zmiany</button>
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="form-actions">
+        <button class="btn btn-accent" type="submit">Zapisz zmiany</button>
+      </div>
     </form>
+  </section>
 {% endblock %}

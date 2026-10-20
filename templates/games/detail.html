@@ -22,6 +22,8 @@
     {% endif %}
     {% if game.cover_image %}
       <img src="{{ game.cover_image.url }}" alt="{{ game.title }}" />
+    {% elif game.igdb_cover_id %}
+      <img src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ game.igdb_cover_id }}.jpg" alt="{{ game.title }}" />
     {% endif %}
 
     {% if game.description %}
@@ -60,6 +62,12 @@
     </ul>
     <hr />
     <h2>Ratings</h2>
+    {% if game.igdb_aggregated_rating is not None %}
+      <p>Ocena krytyków IGDB: {{ game.igdb_aggregated_rating }}/100</p>
+    {% endif %}
+    {% if game.igdb_rating is not None %}
+      <p>Ocena użytkowników IGDB: {{ game.igdb_rating }}/100</p>
+    {% endif %}
     {% if avg_rating is not None %}
       <p>Średnia ocen: {{ avg_rating }}/5</p>
     {% else %}

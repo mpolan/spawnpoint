@@ -17,6 +17,15 @@
     </div>
     <div class="catalog-fields{% if genre_value or platform_value or sort_value %} is-open{% endif %}" id="catalog-fields">
       <div>
+  <label class="form-label" for="game-type">Typ gry</label>
+  <select class="form-select" id="game-type" name="type">
+    <option value="games">Gry (domyślnie)</option>
+    <option value="all"{% if type_value == "all" %} selected{% endif %}>Wszystkie typy</option>
+    <option value="dlc"{% if type_value == "dlc" %} selected{% endif %}>DLC</option>
+    <option value="expansion"{% if type_value == "expansion" %} selected{% endif %}>Rozszerzenia</option>
+  </select>
+</div>
+      <div>
         <label class="form-label" for="game-genre">Gatunek</label>
         <select class="form-select" id="game-genre" name="genre">
           <option value="">Wszystkie gatunki</option>

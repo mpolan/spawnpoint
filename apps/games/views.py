@@ -44,9 +44,21 @@ class GameListView(ListView):
                 Q(platforms__slug=platform)
             )
 
-        queryset = queryset.exclude(
-            igdb_game_type__in=["DLC", "Expansion"]
-        )
+        game_type = self.request.GET.get("type", "games").strip()
+
+        if game_type not in {"games", "all", "dlc", "expansion"}:
+            game_type = "games"
+
+        if game_type == "games":
+            queryset = queryset.exclude(
+                igdb_game_type__in=["DLC", "Expansion"]
+            )
+
+        elif game_type == "dlc":
+            queryset = queryset.filter(igdb_game_type="DLC")
+
+        elif game_type == "expansion":
+            queryset = queryset.filter(igdb_game_type="Expansion")
         
         queryset = queryset.order_by(SORT_OPTIONS.get(sort, "title"))
         
@@ -64,6 +76,7 @@ class GameListView(ListView):
         context['genre_value'] = genre
         context['platform_value'] = platform
         context['sort_value'] = sort
+        context["type_value"] = self.request.GET.get("type", "games")
         context['genres'] = Genre.objects.order_by('name')
         context['platforms'] = Platform.objects.order_by('name')
         

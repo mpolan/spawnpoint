@@ -44,6 +44,11 @@ class GameListView(ListView):
                 Q(platforms__slug=platform)
             )
 
+        queryset = queryset.filter(
+            dlc_for_games__isnull=True,
+            expansion_for_games__isnull=True,
+        )
+        
         queryset = queryset.order_by(SORT_OPTIONS.get(sort, "title"))
         
         queryset = queryset.distinct()

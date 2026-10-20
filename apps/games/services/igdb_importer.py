@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from apps.games.models import Game
+from apps.games.models import Game, Genre, Platform
 from .igdb_client import IGDBClient
 
 
@@ -41,12 +41,14 @@ def sync_igdb_game(
 
     # Ratings
     rating = igdb_data.get("rating")
+
     if rating is not None:
         updates["igdb_rating"] = Decimal(
             str(rating)
         ).quantize(Decimal("0.01"))
 
     aggregated_rating = igdb_data.get("aggregated_rating")
+
     if aggregated_rating is not None:
         updates["igdb_aggregated_rating"] = Decimal(
             str(aggregated_rating)
@@ -68,6 +70,40 @@ def sync_igdb_game(
             tz=dt_timezone.utc
         )
 
+    # Release date
+    release_timestamp = igdb_data.get("first_release_date")
+
+    release_date = (
+        datetime.fromtimestamp(
+            release_timestamp,
+            tz=dt_timezone.utc
+        ).date()
+        if release_timestamp is not None
+        else None
+    )
+
+    # Developers and publishers
+    involved_companies = igdb_data.get("involved_companies") or []
+
+    developer_names = []
+    publisher_names = []
+
+    for el in involved_companies:
+        company = el.get("company") or {}
+        name = company.get("name")
+
+        if not name:
+            continue
+
+        if el.get("developer"):
+            developer_names.append(name)
+
+        if el.get("publisher"):
+            publisher_names.append(name)
+
+    developers = ", ".join(dict.fromkeys(developer_names))
+    publishers = ", ".join(dict.fromkeys(publisher_names))
+
     # ============ DATABASE TRANSACTION ============
 
     with transaction.atomic():
@@ -78,31 +114,87 @@ def sync_igdb_game(
             .first()
         )
 
-        # First synchronization of an existing local game
+        created_new_game = False
+
         if game is None:
 
+            # ===== CREATE NEW GAME =====
             if local_game_id is None:
-                raise IGDBImportError(
-                    "Local game not found. "
-                    "Provide local_game_id for the first import."
+
+                title = igdb_data.get("name")
+                slug = igdb_data.get("slug")
+
+                if not title or not slug:
+                    raise IGDBImportError(
+                        "IGDB game is missing name or slug."
+                    )
+
+                if Game.objects.filter(slug=slug).exists():
+                    raise IGDBImportError(
+                        f"Game with slug '{slug}' already exists. "
+                        "Use --local-id to link the existing game."
+                    )
+
+                game = Game.objects.create(
+                    title=title,
+                    slug=slug,
+                    description=igdb_data.get("summary") or "",
+                    release_date=release_date,
+                    developer=developers,
+                    publisher=publishers,
+                    **updates,
                 )
 
-            game = (
-                Game.objects.select_for_update()
-                .filter(pk=local_game_id)
-                .first()
-            )
+                created_new_game = True
 
-            if game is None:
-                raise IGDBImportError(
-                    f"Local Game ID {local_game_id} does not exist."
+                # ===== GENRES =====
+                genres = []
+
+                for data in igdb_data.get("genres") or []:
+                    genre, _ = Genre.objects.get_or_create(
+                        igdb_id=data["id"],
+                        defaults={
+                            "name": data["name"],
+                            "slug": data["slug"],
+                        }
+                    )
+                    genres.append(genre)
+
+                game.genres.set(genres)
+
+                # ===== PLATFORMS =====
+                platforms = []
+
+                for data in igdb_data.get("platforms") or []:
+                    platform, _ = Platform.objects.get_or_create(
+                        igdb_id=data["id"],
+                        defaults={
+                            "name": data["name"],
+                            "slug": data["slug"],
+                        }
+                    )
+                    platforms.append(platform)
+
+                game.platforms.set(platforms)
+
+            # ===== LINK EXISTING LOCAL GAME =====
+            else:
+                game = (
+                    Game.objects.select_for_update()
+                    .filter(pk=local_game_id)
+                    .first()
                 )
 
-            if game.igdb_id not in (None, igdb_id):
-                raise IGDBImportError(
-                    "This local game is already linked "
-                    "to a different IGDB ID."
-                )
+                if game is None:
+                    raise IGDBImportError(
+                        f"Local Game ID {local_game_id} does not exist."
+                    )
+
+                if game.igdb_id not in (None, igdb_id):
+                    raise IGDBImportError(
+                        "This local game is already linked "
+                        "to a different IGDB ID."
+                    )
 
         elif (
             local_game_id is not None
@@ -112,11 +204,12 @@ def sync_igdb_game(
                 "IGDB ID is already linked to another local game."
             )
 
-        # ============ UPDATE GAME ============
+        # ============ UPDATE EXISTING GAME ============
 
-        for field, value in updates.items():
-            setattr(game, field, value)
+        if not created_new_game:
+            for field, value in updates.items():
+                setattr(game, field, value)
 
-        game.save(update_fields=list(updates.keys()))
+            game.save(update_fields=list(updates.keys()))
 
     return game

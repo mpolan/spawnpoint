@@ -16,19 +16,63 @@ class IGDBImportError(Exception):
 
 def sync_igdb_game(
     igdb_id: int,
-    local_game_id: int | None = None
+    local_game_id: int | None = None,
+    *,
+    with_addons: bool = True,
 ) -> Game:
-
-    # ============ FETCH IGDB DATA ============
-
+    """Synchronize a game and, optionally, its one-level add-ons."""
     client = IGDBClient()
     igdb_data = client.get_game(igdb_id)
-
     if igdb_data is None:
-        raise IGDBImportError(
-            f"Game with IGDB ID {igdb_id} was not found."
-        )
+        raise IGDBImportError(f"Game with IGDB ID {igdb_id} was not found.")
+    if igdb_data.get("id") != igdb_id:
+        raise IGDBImportError("IGDB returned an unexpected game ID.")
 
+    addon_data = {"dlcs": [], "expansions": []}
+    if with_addons:
+        # Fetch and validate every response before changing the database. A
+        # failed/incomplete fetch must never clear previously saved relations.
+        for relation in addon_data:
+            # IGDB omits empty relationship fields from game responses.
+            ids = igdb_data.get(relation) or []
+            if not isinstance(ids, list):
+                raise IGDBImportError(f"IGDB returned invalid {relation}.")
+            for addon_id in dict.fromkeys(ids):
+                if not isinstance(addon_id, int) or addon_id <= 0:
+                    raise IGDBImportError(f"IGDB returned an invalid {relation} ID.")
+                if addon_id == igdb_id:
+                    continue
+                data = client.get_game(addon_id)
+                if data is None or data.get("id") != addon_id:
+                    raise IGDBImportError(
+                        f"Could not fetch IGDB game {addon_id} listed in {relation}."
+                    )
+                addon_data[relation].append((addon_id, data))
+
+    game = _sync_igdb_game_data(igdb_id, igdb_data, local_game_id)
+    if with_addons:
+        imported = {"dlcs": [], "expansions": []}
+        for relation, games in addon_data.items():
+            for addon_id, data in games:
+                imported[relation].append(
+                    _sync_igdb_game_data(addon_id, data)
+                )
+
+        # Keep both relation sets consistent as one short database operation.
+        with transaction.atomic():
+            game = Game.objects.select_for_update().get(pk=game.pk)
+            game.dlcs.set(imported["dlcs"])
+            game.expansions.set(imported["expansions"])
+
+    return game
+
+
+def _sync_igdb_game_data(
+    igdb_id: int,
+    igdb_data: dict,
+    local_game_id: int | None = None,
+) -> Game:
+    """Import one already-fetched game using the standard conflict checks."""
     if igdb_data.get("id") != igdb_id:
         raise IGDBImportError("IGDB returned an unexpected game ID.")
 

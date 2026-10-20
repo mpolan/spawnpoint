@@ -74,6 +74,9 @@ class GameDetailView(DetailView):
     slug_url_kwarg='slug'
     context_object_name='game'
 
+    def get_queryset(self):
+        return super().get_queryset().prefetch_related("dlcs", "expansions")
+
     def get_context_data(self, **kwargs) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         

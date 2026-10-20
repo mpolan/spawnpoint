@@ -40,7 +40,7 @@ class Genre(models.Model):
 
 class Game(models.Model):
     title = models.CharField(max_length=200)
-    slug = models.SlugField(unique=True)
+    slug = models.SlugField(unique=True, max_length=255)
     description = models.TextField(blank=True)
     release_date = models.DateField(blank=True, null=True)
     cover_image = models.ImageField(
@@ -50,6 +50,12 @@ class Game(models.Model):
     )
     platforms = models.ManyToManyField(Platform, related_name="games")
     genres = models.ManyToManyField(Genre, related_name="games")
+    dlcs = models.ManyToManyField(
+        "self", symmetrical=False, blank=True, related_name="dlc_for_games"
+    )
+    expansions = models.ManyToManyField(
+        "self", symmetrical=False, blank=True, related_name="expansion_for_games"
+    )
     developer = models.CharField(max_length=120)
     publisher = models.CharField(max_length=120)
 
@@ -102,4 +108,4 @@ class GameFollow(models.Model):
 
     class Meta:
         unique_together = ['game', 'user'] #? Jeden follow tej samej gry per user
-        ordering = ['-created_at']    
+        ordering = ['-created_at']

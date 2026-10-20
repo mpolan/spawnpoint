@@ -21,6 +21,11 @@ class Command(BaseCommand):
             type=int,
             help="Local game ID"
         )
+        parser.add_argument(
+            "--with-addons",
+            action="store_true",
+            help="Accepted for compatibility; add-ons are synchronized by default",
+        )
 
     def handle(self, *args, **options):
         self.stdout.write("Preparing do sync game...")
@@ -31,7 +36,9 @@ class Command(BaseCommand):
             raise CommandError("IGDB ID must be a positive integer.")
 
         try:
-            game = sync_igdb_game(igdb_id, local_id)
+            game = sync_igdb_game(
+                igdb_id, local_id, with_addons=True
+            )
         except (IGDBImportError, requests.RequestException) as exc:
             raise CommandError(str(exc)) from exc
 
@@ -40,4 +47,8 @@ class Command(BaseCommand):
                 f"Successfully synchronized: {game.title} "
                 f"(Local ID: {game.pk}, IGDB ID: {game.igdb_id})"
             )
+        )
+        self.stdout.write(
+            f"Synchronized DLC: {game.dlcs.count()}, "
+            f"expansions: {game.expansions.count()}"
         )

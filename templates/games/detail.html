@@ -43,6 +43,36 @@
       <p>Publisher: {{ game.publisher }}</p>
     {% endif %}
 
+    {% if game.expansions.all %}
+      <h2>Rozszerzenia</h2>
+      <ul>
+        {% for addon in game.expansions.all %}
+          <li>
+            {% if addon.igdb_cover_id %}
+              <img src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ addon.igdb_cover_id }}.jpg" alt="{{ addon.title }}" />
+            {% endif %}
+            <a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a>
+            {% if addon.description %}<p>{{ addon.description|truncatewords:30 }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if game.dlcs.all %}
+      <h2>DLC</h2>
+      <ul>
+        {% for addon in game.dlcs.all %}
+          <li>
+            {% if addon.igdb_cover_id %}
+              <img src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ addon.igdb_cover_id }}.jpg" alt="{{ addon.title }}" />
+            {% endif %}
+            <a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a>
+            {% if addon.description %}<p>{{ addon.description|truncatewords:30 }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
     <h2>Platforms</h2>
     <ul>
       {% for platform in game.platforms.all %}

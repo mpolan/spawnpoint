@@ -81,6 +81,8 @@ class IGDBClient:
                 rating_count,
                 aggregated_rating,
                 aggregated_rating_count,
+                dlcs,
+                expansions,
                 updated_at;
             where id = {igdb_id};
             limit 1;

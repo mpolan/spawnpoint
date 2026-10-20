@@ -76,6 +76,8 @@ class Game(models.Model):
 
     steam_app_id = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
 
+    igdb_game_type = models.CharField(max_length=50, blank=True, db_index=True)
+
     def average_rating(self):
         ratings = self.reviews.values_list("rating", flat=True)
         return round(sum(ratings) / len(ratings), 1) if ratings else None

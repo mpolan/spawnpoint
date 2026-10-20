@@ -176,6 +176,12 @@ def _sync_igdb_game_data(
         if len(steam_ids) == 1
         else None
     )
+
+    # Game Type
+    game_type = igdb_data.get("game_type") or {}
+
+    if game_type.get("type"):
+        updates["igdb_game_type"] = game_type["type"]
     # ============ DATABASE TRANSACTION ============
 
     with transaction.atomic():

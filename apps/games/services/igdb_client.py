@@ -83,6 +83,8 @@ class IGDBClient:
                 aggregated_rating_count,
                 dlcs,
                 expansions,
+                external_games.uid,
+                external_games.external_game_source,
                 updated_at;
             where id = {igdb_id};
             limit 1;

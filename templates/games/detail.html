@@ -42,7 +42,13 @@
     {% if game.publisher %}
       <p>Publisher: {{ game.publisher }}</p>
     {% endif %}
+    {% if game.steam_app_id %}
+      <section>
+        <h2>Gdzie kupić?</h2>
 
+        <a href="https://store.steampowered.com/app/{{ game.steam_app_id }}/" target="_blank" rel="noopener noreferrer">Zobacz na Steam</a>
+      </section>
+    {% endif %}
     {% if game.expansions.all %}
       <h2>Rozszerzenia</h2>
       <ul>
@@ -52,7 +58,9 @@
               <img src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ addon.igdb_cover_id }}.jpg" alt="{{ addon.title }}" />
             {% endif %}
             <a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a>
-            {% if addon.description %}<p>{{ addon.description|truncatewords:30 }}</p>{% endif %}
+            {% if addon.description %}
+              <p>{{ addon.description|truncatewords:30 }}</p>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>
@@ -67,7 +75,9 @@
               <img src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ addon.igdb_cover_id }}.jpg" alt="{{ addon.title }}" />
             {% endif %}
             <a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a>
-            {% if addon.description %}<p>{{ addon.description|truncatewords:30 }}</p>{% endif %}
+            {% if addon.description %}
+              <p>{{ addon.description|truncatewords:30 }}</p>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>

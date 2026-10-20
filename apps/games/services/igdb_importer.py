@@ -159,6 +159,23 @@ def _sync_igdb_game_data(
     developers = ", ".join(dict.fromkeys(developer_names))
     publishers = ", ".join(dict.fromkeys(publisher_names))
 
+    # Steam ID:
+    external_games = igdb_data.get("external_games") or []
+
+    steam_ids = set()
+
+    for el in external_games:
+        uid = el.get("uid")
+        source = el.get("external_game_source")
+
+        if source == 1 and uid and str(uid).isdigit():
+            steam_ids.add(int(uid))
+
+    steam_app_id = (
+        next(iter(steam_ids))
+        if len(steam_ids) == 1
+        else None
+    )
     # ============ DATABASE TRANSACTION ============
 
     with transaction.atomic():
@@ -197,6 +214,7 @@ def _sync_igdb_game_data(
                     release_date=release_date,
                     developer=developers,
                     publisher=publishers,
+                    steam_app_id=steam_app_id,
                     **updates,
                 )
 
@@ -287,8 +305,11 @@ def _sync_igdb_game_data(
             )
 
         # ============ UPDATE EXISTING GAME ============
-
         if not created_new_game:
+
+            if game.steam_app_id is None and steam_app_id is not None:
+                updates["steam_app_id"] = steam_app_id
+
             for field, value in updates.items():
                 setattr(game, field, value)
 

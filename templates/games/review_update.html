@@ -7,7 +7,7 @@
     <header class="page-heading"><h1>Edytuj recenzję</h1></header>
     <form method="post">
       {% csrf_token %}
-      {{ form.as_p }}
+      {% include "includes/form_fields.html" %}
       <div class="form-actions">
         <button class="btn btn-accent" type="submit">Zapisz zmiany</button>
       </div>

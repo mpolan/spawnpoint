@@ -3,7 +3,6 @@
 {% block title %}{{ event.title }}{% endblock %}
 
 {% block content %}
-  <p><a href="{% url 'events:list' %}">Wszystkie wydarzenia</a></p>
   <article class="surface surface-body">
     <header class="page-heading">
       <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
@@ -11,7 +10,7 @@
           <h1>{{ event.title }}</h1>
           <div class="event-meta">
             <span>{{ event.get_category_display }}</span>
-            <span>{{ event.get_status_display }}</span>
+            <span class="status-label{% if event.status == 'DR' %} status-warning{% endif %}">{{ event.get_status_display }}</span>
             <span>{{ event.get_recurrence_display }}</span>
           </div>
         </div>
@@ -44,8 +43,8 @@
         {% with available_slots=occurrence.available_slots %}
           <article class="surface surface-body">
             <header class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-              <h3 class="h5 mb-0">Termin {{ forloop.counter }}</h3>
-              <span class="meta-tag">{{ occurrence.get_status_display }}</span>
+              <h3 class="h5 mb-0"><time datetime="{{ occurrence.starts_at|date:'c' }}">{{ occurrence.starts_at|date:'d.m.Y H:i' }}</time></h3>
+              <span class="status-label{% if occurrence.status == 'CA' %} status-danger{% endif %}">{{ occurrence.get_status_display }}</span>
             </header>
             {% if occurrence.status == 'CA' %}<p class="text-danger">Termin anulowany</p>{% endif %}
             {% if occurrence.ends_at <= now %}
@@ -68,7 +67,7 @@
             {% endif %}
 
             <div class="event-meta my-3">
-              {% if available_slots == 0 %}<span class="text-warning">Brak wolnych miejsc</span>{% else %}<span>Miejsca: {{ available_slots|default_if_none:'Bez limitu' }}</span>{% endif %}
+              {% if available_slots == 0 %}<span class="status-label status-warning">Brak wolnych miejsc</span>{% else %}<span>Miejsca: {{ available_slots|default_if_none:'Bez limitu' }}</span>{% endif %}
               <span>Cena: {{ occurrence.price }} PLN</span>
             </div>
 
@@ -78,7 +77,7 @@
               {% elif occurrence.status == 'CA' %}
                 <p class="quiet mb-0">Zapisy niedostępne — termin anulowany.</p>
               {% elif occurrence.pk in registered_occurrences_ids %}
-                <p class="quiet mb-0">Jesteś zapisany na ten termin.</p>
+                <p class="status-label status-success mb-0">Jesteś zapisany na ten termin.</p>
                 {% if occurrence.starts_at > now %}
                   <form class="inline-form" action="{% url 'events:unregister' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Wypisz się</button></form>
                 {% endif %}

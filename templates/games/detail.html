@@ -3,7 +3,7 @@
 {% block title %}{{ game.title }}{% endblock %}
 
 {% block content %}
-  <article>
+  <article class="game-detail">
     <header class="surface surface-body detail-hero">
       <div>
         {% if game.cover_image %}
@@ -19,7 +19,12 @@
           {% if game.developer %}<span>Studio: {{ game.developer }}</span>{% endif %}
           {% if game.publisher %}<span>Wydawca: {{ game.publisher }}</span>{% endif %}
         </div>
-        {% if game.description %}<p class="mt-3 mb-0">{{ game.description|linebreaksbr }}</p>{% endif %}
+        {% if game.description %}
+          <div class="game-description mt-3">
+            <div id="game-description" class="description-text">{{ game.description|linebreaksbr }}</div>
+            {% if game.description|wordcount > 70 %}<button class="description-toggle" type="button" aria-expanded="false" aria-controls="game-description" hidden>Pokaż więcej</button>{% endif %}
+          </div>
+        {% endif %}
         <div class="detail-actions">
           {% if user.is_authenticated %}
             {% if user_follow %}
@@ -33,6 +38,11 @@
       </div>
     </header>
 
+    <nav class="detail-sections" aria-label="Sekcje gry">
+      {% if game.expansions.all %}<a href="#game-expansions">Rozszerzenia</a>{% endif %}
+      {% if game.dlcs.all %}<a href="#game-dlcs">DLC</a>{% endif %}
+      <a href="#game-ratings">Oceny</a><a href="#game-reviews">Recenzje</a>
+    </nav>
     <div class="row g-3 section-block">
       <section class="col-md-6">
         <div class="surface surface-body h-100">
@@ -54,7 +64,7 @@
 
     {% if game.expansions.all %}
       <section class="section-block">
-        <h2 class="section-title">Rozszerzenia</h2>
+        <h2 class="section-title" id="game-expansions">Rozszerzenia</h2>
         <ul class="addon-list" tabindex="0" aria-label="Rozszerzenia gry {{ game.title }}">
           {% for addon in game.expansions.all %}
             <li class="addon-entry">
@@ -68,7 +78,7 @@
 
     {% if game.dlcs.all %}
       <section class="section-block">
-        <h2 class="section-title">DLC</h2>
+        <h2 class="section-title" id="game-dlcs">DLC</h2>
         <ul class="addon-list" tabindex="0" aria-label="DLC gry {{ game.title }}">
           {% for addon in game.dlcs.all %}
             <li class="addon-entry">
@@ -81,7 +91,7 @@
     {% endif %}
 
     <section class="section-block">
-      <h2 class="section-title">Oceny</h2>
+      <h2 class="section-title" id="game-ratings">Oceny</h2>
       <div class="surface surface-body">
         {% if game.igdb_aggregated_rating is not None %}<p>Ocena krytyków IGDB: <strong>{{ game.igdb_aggregated_rating }}/100</strong> ({{ game.igdb_aggregated_rating_count }} ocen)</p>{% endif %}
         {% if game.igdb_rating is not None %}<p>Ocena graczy IGDB: <strong>{{ game.igdb_rating }}/100</strong> ({{ game.igdb_rating_count }} ocen)</p>{% endif %}
@@ -104,7 +114,7 @@
     {% endif %}
 
     <section class="section-block">
-      <h2 class="section-title">Recenzje</h2>
+      <h2 class="section-title" id="game-reviews">Recenzje</h2>
       {% for review in reviews %}
         {% if not user_review == review %}
           <article class="review-entry">
@@ -119,7 +129,7 @@
       {% if user.is_authenticated and not user_wrote_review %}
         <form class="surface surface-body mt-3" action="{% url 'games:review' game.slug %}" method="post">
           {% csrf_token %}
-          {{ form.as_p }}
+          {% include "includes/form_fields.html" %}
           <button class="btn btn-accent" type="submit">Dodaj recenzję</button>
         </form>
       {% endif %}

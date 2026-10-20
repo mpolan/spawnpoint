@@ -7,6 +7,7 @@
     <meta name="color-scheme" content="dark" />
     <title>{% block title %}SpawnPoint{% endblock %} | SpawnPoint</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous" />
+    <script src="{% static 'js/ui.js' %}" defer></script>
     {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="{% static 'css/spawnpoint.css' %}" />
   </head>
@@ -18,17 +19,19 @@
             <span class="brand-mark" aria-hidden="true">SP</span>
             <span>SpawnPoint</span>
           </a>
+          <button class="btn btn-outline-light nav-toggle" type="button" aria-controls="site-navigation" aria-expanded="false" hidden>Menu</button>
+          <div class="nav-menu" id="site-navigation">
           <div class="site-nav">
-            <a class="nav-link" href="{% url 'games:list' %}">Gry</a>
-            <a class="nav-link" href="{% url 'events:list' %}">Wydarzenia</a>
-            <a class="nav-link" href="{% url 'events:calendar' %}">Kalendarz</a>
-            <a class="nav-link" href="{% url 'accounts:list' %}">Gracze</a>
+            <a class="nav-link{% if request.resolver_match.namespace == 'games' %} active{% endif %}" {% if request.resolver_match.namespace == 'games' %}aria-current="location"{% endif %} href="{% url 'games:list' %}">Gry</a>
+            <a class="nav-link{% if request.resolver_match.namespace == 'events' and request.resolver_match.url_name != 'calendar' and request.resolver_match.url_name != 'my-registrations' %} active{% endif %}" {% if request.resolver_match.namespace == 'events' and request.resolver_match.url_name != 'calendar' and request.resolver_match.url_name != 'my-registrations' %}aria-current="location"{% endif %} href="{% url 'events:list' %}">Wydarzenia</a>
+            <a class="nav-link{% if request.resolver_match.namespace == 'events' and request.resolver_match.url_name == 'calendar' %} active{% endif %}" {% if request.resolver_match.namespace == 'events' and request.resolver_match.url_name == 'calendar' %}aria-current="location"{% endif %} href="{% url 'events:calendar' %}">Kalendarz</a>
+            <a class="nav-link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name != 'friends_dashboard' and request.resolver_match.url_name != 'me' and request.resolver_match.url_name != 'edit' and request.resolver_match.url_name != 'login' and request.resolver_match.url_name != 'register' %} active{% endif %}" {% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name != 'friends_dashboard' and request.resolver_match.url_name != 'me' and request.resolver_match.url_name != 'edit' and request.resolver_match.url_name != 'login' and request.resolver_match.url_name != 'register' %}aria-current="location"{% endif %} href="{% url 'accounts:list' %}">Gracze</a>
           </div>
           <div class="account-nav">
             {% if user.is_authenticated %}
-              <a class="nav-link account-name" href="{% url 'accounts:me' %}">{{ user.get_display_name }}</a>
-              <a class="nav-link" href="{% url 'accounts:friends_dashboard' %}">Znajomi</a>
-              <a class="nav-link" href="{% url 'events:my-registrations' %}">Moje zapisy</a>
+              <a class="nav-link account-name{% if request.resolver_match.url_name == 'me' or request.resolver_match.url_name == 'edit' %} active{% endif %}" {% if request.resolver_match.url_name == 'me' or request.resolver_match.url_name == 'edit' %}aria-current="location"{% endif %} href="{% url 'accounts:me' %}">{{ user.get_display_name }}</a>
+              <a class="nav-link{% if request.resolver_match.url_name == 'friends_dashboard' %} active{% endif %}" {% if request.resolver_match.url_name == 'friends_dashboard' %}aria-current="page"{% endif %} href="{% url 'accounts:friends_dashboard' %}">Znajomi</a>
+              <a class="nav-link{% if request.resolver_match.url_name == 'my-registrations' %} active{% endif %}" {% if request.resolver_match.url_name == 'my-registrations' %}aria-current="page"{% endif %} href="{% url 'events:my-registrations' %}">Moje zapisy</a>
               <form action="{% url 'accounts:logout' %}" method="post" class="inline-form">
                 {% csrf_token %}
                 <button class="btn btn-sm btn-outline-light" type="submit">Wyloguj</button>
@@ -37,6 +40,7 @@
               <a class="nav-link" href="{% url 'accounts:login' %}">Zaloguj</a>
               <a class="btn btn-sm btn-accent" href="{% url 'accounts:register' %}">Utwórz konto</a>
             {% endif %}
+          </div>
           </div>
         </div>
       </nav>
@@ -51,6 +55,7 @@
         </div>
       {% endif %}
       <div class="page-content">
+        {% include "includes/breadcrumbs.html" %}
         {% block content %}{% endblock %}
       </div>
     </main>

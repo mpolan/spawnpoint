@@ -5,6 +5,7 @@
       <span class="meta-tag">{{ event.get_category_display }}</span>
     </div>
     <p class="quiet">Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></p>
+    <p class="registration-date"><time datetime="{{ occurrence.starts_at|date:'c' }}">{{ occurrence.starts_at|date:"d.m.Y H:i" }}</time></p>
     <div class="row g-2 small">
       <p class="col-sm-6 mb-1"><span class="quiet">Początek:</span> {{ occurrence.starts_at|date:"d.m.Y H:i" }}</p>
       <p class="col-sm-6 mb-1"><span class="quiet">Koniec:</span> {{ occurrence.ends_at|date:"d.m.Y H:i" }}</p>
@@ -16,15 +17,15 @@
     <div class="mt-3">
       <h4 class="small quiet">Status zapisu</h4>
       {% if registration.status == 'CA' %}
-        <p>Wypisano się z wydarzenia.</p>
+        <p class="status-label">Wypisano się z wydarzenia.</p>
       {% elif occurrence.status == 'CA' %}
-        <p>Termin został anulowany przez organizatora.</p>
+        <p class="status-label status-danger">Termin został anulowany przez organizatora.</p>
       {% elif occurrence.ends_at <= now %}
-        <p>Wydarzenie zakończone.</p>
+        <p class="status-label">Wydarzenie zakończone.</p>
       {% elif occurrence.starts_at <= now %}
-        <p>Wydarzenie trwa.</p>
+        <p class="status-label status-success">Wydarzenie trwa.</p>
       {% else %}
-        <p>Jesteś zapisany — wydarzenie nadchodzące.</p>
+        <p class="status-label status-success">Jesteś zapisany — wydarzenie nadchodzące.</p>
       {% endif %}
     </div>
 

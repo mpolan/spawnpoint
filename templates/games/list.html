@@ -8,45 +8,43 @@
     <p>Przeglądaj katalog i znajdź kolejny tytuł do ogrania.</p>
   </header>
 
-  <form class="surface surface-body mb-4" action="{% url 'games:list' %}" method="get">
-    <div class="row g-3 align-items-end">
-      <div class="col-12 col-md-6">
-        <label class="form-label" for="game-query">Tytuł</label>
-        <input class="form-control" type="search" id="game-query" name="q" value="{{ q_value }}" />
-      </div>
-      <div class="col-12 col-md-6 col-lg-3">
+  <form class="surface surface-body catalog-filters mb-3" action="{% url 'games:list' %}" method="get">
+    <label class="form-label" for="game-query">Szukaj gry</label>
+    <div class="search-toolbar">
+      <input class="form-control" type="search" id="game-query" name="q" value="{{ q_value }}" placeholder="Wpisz tytuł gry" />
+      <button class="btn btn-accent" type="submit">Pokaż gry</button>
+      <button class="btn btn-outline-light filter-toggle" type="button" aria-controls="catalog-fields" aria-expanded="false" hidden>Filtry i sortowanie</button>
+    </div>
+    <div class="catalog-fields{% if genre_value or platform_value or sort_value %} is-open{% endif %}" id="catalog-fields">
+      <div>
         <label class="form-label" for="game-genre">Gatunek</label>
         <select class="form-select" id="game-genre" name="genre">
           <option value="">Wszystkie gatunki</option>
-          {% for genre in genres %}
-            {% if genre.slug == genre_value %}<option value="{{ genre.slug }}" selected>{{ genre.name }}</option>{% else %}<option value="{{ genre.slug }}">{{ genre.name }}</option>{% endif %}
-          {% endfor %}
+          {% for genre in genres %}<option value="{{ genre.slug }}"{% if genre.slug == genre_value %} selected{% endif %}>{{ genre.name }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-12 col-md-6 col-lg-3">
+      <div>
         <label class="form-label" for="game-platform">Platforma</label>
         <select class="form-select" id="game-platform" name="platform">
           <option value="">Wszystkie platformy</option>
-          {% for platform in platforms %}
-            {% if platform.slug == platform_value %}<option value="{{ platform.slug }}" selected>{{ platform.name }}</option>{% else %}<option value="{{ platform.slug }}">{{ platform.name }}</option>{% endif %}
-          {% endfor %}
+          {% for platform in platforms %}<option value="{{ platform.slug }}"{% if platform.slug == platform_value %} selected{% endif %}>{{ platform.name }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-12 col-md-6 col-lg-3">
+      <div>
         <label class="form-label" for="sort-by">Sortuj</label>
         <select class="form-select" id="sort-by" name="sort">
-          {% if sort_value == 'title_a_z' %}<option value="title_a_z" selected>Tytuł A–Z</option>{% else %}<option value="title_a_z">Tytuł A–Z</option>{% endif %}
-          {% if sort_value == 'title_z_a' %}<option value="title_z_a" selected>Tytuł Z–A</option>{% else %}<option value="title_z_a">Tytuł Z–A</option>{% endif %}
-          {% if sort_value == 'premiere_newest' %}<option value="premiere_newest" selected>Premiera: najnowsze</option>{% else %}<option value="premiere_newest">Premiera: najnowsze</option>{% endif %}
-          {% if sort_value == 'premiere_oldest' %}<option value="premiere_oldest" selected>Premiera: najstarsze</option>{% else %}<option value="premiere_oldest">Premiera: najstarsze</option>{% endif %}
+          <option value="title_a_z"{% if sort_value == 'title_a_z' %} selected{% endif %}>Tytuł A–Z</option>
+          <option value="title_z_a"{% if sort_value == 'title_z_a' %} selected{% endif %}>Tytuł Z–A</option>
+          <option value="premiere_newest"{% if sort_value == 'premiere_newest' %} selected{% endif %}>Premiera: najnowsze</option>
+          <option value="premiere_oldest"{% if sort_value == 'premiere_oldest' %} selected{% endif %}>Premiera: najstarsze</option>
         </select>
-      </div>
-      <div class="col-12 d-flex flex-wrap gap-2">
-        <button class="btn btn-accent" type="submit">Pokaż gry</button>
-        {% if q_value or genre_value or platform_value or sort_value %}<a class="btn btn-outline-light" href="{% url 'games:list' %}">Wyczyść filtry</a>{% endif %}
       </div>
     </div>
   </form>
+  <div class="results-toolbar">
+    <p class="quiet mb-0">Liczba wyników: <strong>{{ games|length }}</strong></p>
+    {% if q_value or genre_value or platform_value or sort_value %}<a href="{% url 'games:list' %}">Wyczyść filtry</a>{% endif %}
+  </div>
 
   {% if games %}
     <div class="game-grid">

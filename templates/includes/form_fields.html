@@ -1,0 +1,16 @@
+{% if form.non_field_errors %}
+  <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+{% endif %}
+{% for hidden in form.hidden_fields %}
+  {{ hidden }}
+  {% for error in hidden.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+{% endfor %}
+{% for field in form.visible_fields %}
+  <div class="form-field{% if field.errors %} has-errors{% endif %}">
+    {{ field.label_tag }}
+    {% if field.field.required %}<span class="required-hint">(wymagane)</span>{% endif %}
+    {{ field }}
+    {% if field.help_text %}<div class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+    {% if field.errors %}<ul class="errorlist field-errors" id="{{ field.auto_id }}_error" role="alert">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+{% endfor %}

@@ -149,15 +149,28 @@ def sync_igdb_game(
 
                 # ===== GENRES =====
                 genres = []
-
                 for data in igdb_data.get("genres") or []:
-                    genre, _ = Genre.objects.get_or_create(
-                        igdb_id=data["id"],
-                        defaults={
-                            "name": data["name"],
-                            "slug": data["slug"],
-                        }
-                    )
+                    genre = Genre.objects.filter(
+                        igdb_id=data["id"]
+                    ).first()
+
+                    if genre is None:
+                        genre = Genre.objects.filter(
+                            slug=data['slug']
+                        ).first()
+
+                        if genre is not None:
+                            if genre.igdb_id is None and genre.name == data['name']:
+                                genre.igdb_id = data['id']
+                                genre.save(update_fields=['igdb_id'])
+                            else:
+                                raise IGDBImportError(f"Genre slug conflict ({data['slug']})")
+                        else:
+                            genre = Genre.objects.create(
+                                igdb_id=data["id"],
+                                name=data["name"],
+                                slug=data["slug"],
+                            )
                     genres.append(genre)
 
                 game.genres.set(genres)
@@ -166,13 +179,27 @@ def sync_igdb_game(
                 platforms = []
 
                 for data in igdb_data.get("platforms") or []:
-                    platform, _ = Platform.objects.get_or_create(
-                        igdb_id=data["id"],
-                        defaults={
-                            "name": data["name"],
-                            "slug": data["slug"],
-                        }
-                    )
+                    platform = Platform.objects.filter(
+                        igdb_id=data["id"]
+                    ).first()
+
+                    if platform is None:
+                        platform = Platform.objects.filter(
+                            slug=data['slug']
+                        ).first()
+
+                        if platform is not None:
+                            if platform.igdb_id is None and platform.name == data['name']:
+                                platform.igdb_id = data['id']
+                                platform.save(update_fields=['igdb_id'])
+                            else:
+                                raise IGDBImportError(f"Platform slug conflict ({data['slug']})")
+                        else:
+                            platform = Platform.objects.create(
+                                igdb_id=data["id"],
+                                name=data["name"],
+                                slug=data["slug"],
+                            )
                     platforms.append(platform)
 
                 game.platforms.set(platforms)

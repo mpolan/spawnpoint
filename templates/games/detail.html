@@ -63,10 +63,10 @@
     <hr />
     <h2>Ratings</h2>
     {% if game.igdb_aggregated_rating is not None %}
-      <p>Ocena krytyków IGDB: {{ game.igdb_aggregated_rating }}/100</p>
+      <p>Ocena krytyków IGDB: {{ game.igdb_aggregated_rating }}/100 ({{ game.igdb_aggregated_rating_count }} ocen)</p>
     {% endif %}
     {% if game.igdb_rating is not None %}
-      <p>Ocena użytkowników IGDB: {{ game.igdb_rating }}/100</p>
+      <p>Ocena użytkowników IGDB: {{ game.igdb_rating }}/100 ({{ game.igdb_rating_count }} ocen)</p>
     {% endif %}
     {% if avg_rating is not None %}
       <p>Średnia ocen: {{ avg_rating }}/5</p>

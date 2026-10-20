@@ -78,7 +78,9 @@ class IGDBClient:
                 involved_companies.developer,
                 involved_companies.publisher,
                 rating,
+                rating_count,
                 aggregated_rating,
+                aggregated_rating_count,
                 updated_at;
             where id = {igdb_id};
             limit 1;

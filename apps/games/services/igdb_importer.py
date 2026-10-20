@@ -47,6 +47,12 @@ def sync_igdb_game(
             str(rating)
         ).quantize(Decimal("0.01"))
 
+    rating_count = igdb_data.get("rating_count")
+
+    if rating_count is not None:
+        updates["igdb_rating_count"] = rating_count
+
+
     aggregated_rating = igdb_data.get("aggregated_rating")
 
     if aggregated_rating is not None:
@@ -54,6 +60,11 @@ def sync_igdb_game(
             str(aggregated_rating)
         ).quantize(Decimal("0.01"))
 
+    aggregated_rating_count = igdb_data.get("aggregated_rating_count")
+
+    if aggregated_rating_count is not None:
+        updates["igdb_aggregated_rating_count"] = aggregated_rating_count
+        
     # Cover
     cover = igdb_data.get("cover") or {}
     image_id = cover.get("image_id")

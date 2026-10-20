@@ -65,6 +65,9 @@ class Game(models.Model):
     igdb_updated_at = models.DateTimeField(null=True, blank=True)
     igdb_synced_at = models.DateTimeField(null=True, blank=True)
 
+    igdb_rating_count = models.PositiveIntegerField(null=True, blank=True)
+    igdb_aggregated_rating_count = models.PositiveIntegerField(null=True, blank=True)
+
     def average_rating(self):
         ratings = self.reviews.values_list("rating", flat=True)
         return round(sum(ratings) / len(ratings), 1) if ratings else None

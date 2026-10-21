@@ -326,6 +326,16 @@ button.description-toggle:hover { background: transparent; color: var(--bs-link-
     border-bottom: none;
 }
 
+.notification-entry { margin: 0; }
+.notification-entry + .notification-entry { border-top: 1px solid var(--sp-line); }
+.notification-list .notification-item {
+    display: block;
+    width: 100%;
+    border: 0;
+    font-weight: 400;
+    text-align: left;
+}
+
 .notification-unread {
     background-color: rgb(120 209 107 / 7%);
 }
@@ -340,7 +350,7 @@ button.description-toggle:hover { background: transparent; color: var(--bs-link-
 .notification-item:focus-visible { outline-offset: -2px; }
 .notification-item-heading { display: flex; align-items: flex-start; gap: 0.65rem; }
 .notification-item-title { flex: 1; min-width: 0; font-size: 0.85rem; font-weight: 650; line-height: 1.45; }
-.notification-message { margin: 0.4rem 0 0.55rem; font-size: 0.85rem; line-height: 1.55; }
+.notification-message { display: block; margin: 0.4rem 0 0.55rem; font-size: 0.85rem; line-height: 1.55; }
 .notification-time { display: block; color: var(--sp-muted); font-size: 0.75rem; line-height: 1.4; }
 
 .notification-unread-dot {

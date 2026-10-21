@@ -63,6 +63,7 @@
 
                 <div
                   id="notificationsPanel"
+                  data-unread-count="{{ unread_notifications_count|default:0 }}"
                   class="dropdown-menu dropdown-menu-end notification-dropdown"
                   aria-labelledby="notificationsDropdown"
                 >
@@ -77,29 +78,29 @@
 
                   <div class="notification-list">
                     {% for notification in recent_notifications %}
-                      <a
-                        href="{{ notification.url }}"
-                        class="dropdown-item notification-item {% if not notification.is_read %}notification-unread{% endif %}"
-                      >
-                        <div class="notification-item-heading">
+                      <form class="notification-entry" method="post" action="{% url 'notifications:mark_as_read' notification.pk %}" data-is-read="{{ notification.is_read|yesno:'true,false' }}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn dropdown-item notification-item {% if not notification.is_read %}notification-unread{% endif %}">
+                        <span class="notification-item-heading">
                           <strong class="notification-item-title">
                             {{ notification.get_notification_type_display }}
                           </strong>
 
                           {% if not notification.is_read %}
                             <span class="notification-unread-dot" aria-hidden="true"></span>
-                            <span class="visually-hidden">Nieodczytane</span>
+                            <span class="visually-hidden notification-unread-label">Nieodczytane</span>
                           {% endif %}
-                        </div>
+                        </span>
 
-                        <p class="notification-message">
+                        <span class="notification-message">
                           {{ notification.message }}
-                        </p>
+                        </span>
 
                         <time class="notification-time" datetime="{{ notification.created_at|date:'c' }}" title="{{ notification.created_at|date:'d.m.Y H:i' }}">
                           {{ notification.created_at|timesince }} temu
                         </time>
-                      </a>
+                        </button>
+                      </form>
                     {% empty %}
                       <div class="notification-empty">
                         <strong>Brak powiadomień</strong>

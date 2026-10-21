@@ -7,13 +7,15 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 
 from .models import Game, Genre, Platform, Review, GameFollow
 from .forms import CreateReviewForm
+from .services.ranking import annotate_bayesian_ranking
 
-SORT_OPTIONS ={
+SORT_OPTIONS = {
+    "bayesian": F("bayesian_score").desc(nulls_last=True),
+    "popular": F("igdb_rating_count").desc(nulls_last=True),
     "title_a_z": "title",
     "title_z_a": "-title",
-    "premiere_newest":F("release_date").desc(nulls_last=True),
-    "premiere_oldest":F("release_date").asc(nulls_last=True),
-    "popular": F("igdb_rating_count").desc(nulls_last=True),
+    "premiere_newest": F("release_date").desc(nulls_last=True),
+    "premiere_oldest": F("release_date").asc(nulls_last=True),
 }
 
 class GameListView(ListView):
@@ -22,6 +24,14 @@ class GameListView(ListView):
     context_object_name='games'
     paginate_by = 20
 
+    def get_sort(self):
+        sort = self.request.GET.get("sort", "bayesian").strip()
+
+        if sort not in SORT_OPTIONS:
+            return "bayesian"
+
+        return sort
+
     def get_queryset(self):
         queryset = super().get_queryset().prefetch_related("platforms", "genres")
         
@@ -29,7 +39,7 @@ class GameListView(ListView):
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
         #? Sort:
-        sort = self.request.GET.get("sort", "popular").strip()
+        sort = self.get_sort()
 
         if query:
             queryset = queryset.filter(
@@ -44,6 +54,8 @@ class GameListView(ListView):
             queryset = queryset.filter(
                 Q(platforms__slug=platform)
             )
+        if sort == "bayesian":
+            queryset = annotate_bayesian_ranking(queryset)
 
         game_type = self.request.GET.get("type", "games").strip()
 
@@ -75,7 +87,7 @@ class GameListView(ListView):
         query = self.request.GET.get("q", "").strip()
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
-        sort = self.request.GET.get("sort", "popular").strip()
+        sort = self.get_sort()
 
         context['q_value'] = query
         context['genre_value'] = genre

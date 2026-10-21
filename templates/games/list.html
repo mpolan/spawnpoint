@@ -15,7 +15,7 @@
       <button class="btn btn-accent" type="submit">Pokaż gry</button>
       <button class="btn btn-outline-light filter-toggle" type="button" aria-controls="catalog-fields" aria-expanded="false" hidden>Filtry i sortowanie</button>
     </div>
-    <div class="catalog-fields{% if genre_value or platform_value or type_value != 'games' or sort_value != 'popular' %} is-open{% endif %}" id="catalog-fields">      <div>
+    <div class="catalog-fields{% if genre_value or platform_value or type_value != 'games' or sort_value != 'bayesian' %} is-open{% endif %}" id="catalog-fields">      <div>
         <label class="form-label" for="game-type">Typ gry</label>
         <select class="form-select" id="game-type" name="type">
           <option value="games">Gry (domyślnie)</option>
@@ -40,19 +40,32 @@
       </div>
       <div>
         <label class="form-label" for="sort-by">Sortuj</label>
-        <select class="form-select" id="sort-by" name="sort">
-          <option value="popular"{% if sort_value == 'popular' %} selected{% endif %}>Najpopularniejsze</option>
-          <option value="title_a_z"{% if sort_value == 'title_a_z' %} selected{% endif %}>Tytuł A–Z</option>
-          <option value="title_z_a"{% if sort_value == 'title_z_a' %} selected{% endif %}>Tytuł Z–A</option>
-          <option value="premiere_newest"{% if sort_value == 'premiere_newest' %} selected{% endif %}>Premiera: najnowsze</option>
-          <option value="premiere_oldest"{% if sort_value == 'premiere_oldest' %} selected{% endif %}>Premiera: najstarsze</option>
-        </select>
+          <select class="form-select" id="sort-by" name="sort">
+            <option value="bayesian"{% if sort_value == 'bayesian' %} selected{% endif %}>
+              Ranking (domyślnie)
+            </option>
+            <option value="popular"{% if sort_value == 'popular' %} selected{% endif %}>
+              Najpopularniejsze
+            </option>
+            <option value="title_a_z"{% if sort_value == 'title_a_z' %} selected{% endif %}>
+              Tytuł A–Z
+            </option>
+            <option value="title_z_a"{% if sort_value == 'title_z_a' %} selected{% endif %}>
+              Tytuł Z–A
+            </option>
+            <option value="premiere_newest"{% if sort_value == 'premiere_newest' %} selected{% endif %}>
+              Premiera: najnowsze
+            </option>
+            <option value="premiere_oldest"{% if sort_value == 'premiere_oldest' %} selected{% endif %}>
+              Premiera: najstarsze
+            </option>
+          </select>
       </div>
     </div>
   </form>
   <div class="results-toolbar">
     <p class="quiet mb-0">Liczba wyników: <strong>{{ page_obj.paginator.count }}</strong></p>
-    {% if q_value or genre_value or platform_value or type_value != 'games' or sort_value != 'popular' %}
+    {% if q_value or genre_value or platform_value or type_value != 'games' or sort_value != 'bayesian' %}
       <a href="{% url 'games:list' %}">Wyczyść filtry</a>
     {% endif %}
   </div>

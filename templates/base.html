@@ -29,6 +29,86 @@
           </div>
           <div class="account-nav">
             {% if user.is_authenticated %}
+              <div class="dropdown">
+                <button
+                  class="btn btn-outline-light notification-toggle"
+                  type="button"
+                  id="notificationsDropdown"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false"
+                  aria-label="Powiadomienia{% if unread_notifications_count > 0 %}, nieodczytane: {{ unread_notifications_count }}{% endif %}"
+                  aria-controls="notificationsPanel"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+                    <path d="M10 21h4"/>
+                  </svg>
+
+                  {% if unread_notifications_count > 0 %}
+                    <span class="notification-dot" aria-hidden="true"></span>
+                  {% endif %}
+                </button>
+
+                <div
+                  id="notificationsPanel"
+                  class="dropdown-menu dropdown-menu-end notification-dropdown"
+                  aria-labelledby="notificationsDropdown"
+                >
+                  <div class="notification-header">
+                    <strong>Powiadomienia</strong>
+                    {% if unread_notifications_count > 0 %}
+                      <span class="notification-count">
+                        Nieodczytane: {{ unread_notifications_count }}
+                      </span>
+                    {% endif %}
+                  </div>
+
+                  <div class="notification-list">
+                    {% for notification in recent_notifications %}
+                      <a
+                        href="{{ notification.url }}"
+                        class="dropdown-item notification-item {% if not notification.is_read %}notification-unread{% endif %}"
+                      >
+                        <div class="notification-item-heading">
+                          <strong class="notification-item-title">
+                            {{ notification.get_notification_type_display }}
+                          </strong>
+
+                          {% if not notification.is_read %}
+                            <span class="notification-unread-dot" aria-hidden="true"></span>
+                            <span class="visually-hidden">Nieodczytane</span>
+                          {% endif %}
+                        </div>
+
+                        <p class="notification-message">
+                          {{ notification.message }}
+                        </p>
+
+                        <time class="notification-time" datetime="{{ notification.created_at|date:'c' }}" title="{{ notification.created_at|date:'d.m.Y H:i' }}">
+                          {{ notification.created_at|timesince }} temu
+                        </time>
+                      </a>
+                    {% empty %}
+                      <div class="notification-empty">
+                        <strong>Brak powiadomień</strong>
+                        <p>Nowe powiadomienia pojawią się tutaj.</p>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
               <a class="nav-link account-name{% if request.resolver_match.url_name == 'me' or request.resolver_match.url_name == 'edit' %} active{% endif %}" {% if request.resolver_match.url_name == 'me' or request.resolver_match.url_name == 'edit' %}aria-current="location"{% endif %} href="{% url 'accounts:me' %}">{{ user.get_display_name }}</a>
               <a class="nav-link{% if request.resolver_match.url_name == 'friends_dashboard' %} active{% endif %}" {% if request.resolver_match.url_name == 'friends_dashboard' %}aria-current="page"{% endif %} href="{% url 'accounts:friends_dashboard' %}">Znajomi</a>
               <a class="nav-link{% if request.resolver_match.url_name == 'my-registrations' %} active{% endif %}" {% if request.resolver_match.url_name == 'my-registrations' %}aria-current="page"{% endif %} href="{% url 'events:my-registrations' %}">Moje zapisy</a>
@@ -66,6 +146,7 @@
         <span>Przestrzeń dla graczy</span>
       </div>
     </footer>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     {% block extra_js %}{% endblock %}
   </body>
 </html>

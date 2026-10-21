@@ -10,7 +10,13 @@
       {% if user_is_organizer %}<a class="btn btn-accent" href="{% url 'events:create-event' %}">Utwórz wydarzenie</a>{% endif %}
     </div>
   </header>
-
+  {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+  {% endif %}
+  Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+  {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+  {% endif %}
   <div class="d-grid gap-3">
     {% for event in events %}
       {% with next_occurrence=event.upcoming_occurrences.0 %}
@@ -51,5 +57,12 @@
     {% empty %}
       <p class="surface surface-body quiet">Brak wydarzeń do wyświetlenia.</p>
     {% endfor %}
+        {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+    {% endif %}
+      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+    {% endif %}
   </div>
 {% endblock %}

@@ -20,6 +20,7 @@ class GameListView(ListView):
     model = Game
     template_name='games/list.html'
     context_object_name='games'
+    paginate_by = 20
 
     def get_queryset(self):
         queryset = super().get_queryset().prefetch_related("platforms", "genres")

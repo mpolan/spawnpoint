@@ -19,6 +19,13 @@
 
   {% if user.is_authenticated %}
     {% if profile_users %}
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+      {% endif %}
+      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+      {% endif %}
       <ul class="collection-list">
         {% for profile_user in profile_users %}
           <li class="list-entry d-flex flex-wrap align-items-center gap-3">
@@ -37,6 +44,13 @@
           </li>
         {% endfor %}
       </ul>
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+    {% endif %}
+      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+    {% endif %}
     {% else %}
       <p class="surface surface-body quiet">Nie znaleziono graczy.</p>
     {% endif %}

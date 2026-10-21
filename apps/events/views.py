@@ -36,6 +36,7 @@ class EventListView(ListView):
     model = Event
     template_name='events/list.html'
     context_object_name='events'
+    paginate_by=15
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related("organizer")

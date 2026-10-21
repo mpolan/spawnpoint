@@ -16,6 +16,7 @@ class UserListView(ListView):
     model = User
     template_name='users/list.html'
     context_object_name='profile_users'
+    paginate_by=10
 
     def get_queryset(self):
         queryset = super().get_queryset().exclude(pk=self.request.user.pk)

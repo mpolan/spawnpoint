@@ -17,14 +17,14 @@
     </div>
     <div class="catalog-fields{% if genre_value or platform_value or sort_value %} is-open{% endif %}" id="catalog-fields">
       <div>
-  <label class="form-label" for="game-type">Typ gry</label>
-  <select class="form-select" id="game-type" name="type">
-    <option value="games">Gry (domyślnie)</option>
-    <option value="all"{% if type_value == "all" %} selected{% endif %}>Wszystkie typy</option>
-    <option value="dlc"{% if type_value == "dlc" %} selected{% endif %}>DLC</option>
-    <option value="expansion"{% if type_value == "expansion" %} selected{% endif %}>Rozszerzenia</option>
-  </select>
-</div>
+        <label class="form-label" for="game-type">Typ gry</label>
+        <select class="form-select" id="game-type" name="type">
+          <option value="games">Gry (domyślnie)</option>
+          <option value="all"{% if type_value == "all" %} selected{% endif %}>Wszystkie typy</option>
+          <option value="dlc"{% if type_value == "dlc" %} selected{% endif %}>DLC</option>
+          <option value="expansion"{% if type_value == "expansion" %} selected{% endif %}>Rozszerzenia</option>
+        </select>
+      </div>
       <div>
         <label class="form-label" for="game-genre">Gatunek</label>
         <select class="form-select" id="game-genre" name="genre">
@@ -56,8 +56,15 @@
   </div>
 
   {% if games %}
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+    {% endif %}
+      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+    {% endif %}
     <div class="game-grid">
-      {% for game in games %}
+      {% for game in page_obj %}
         <article class="game-entry">
           {% if game.cover_image %}
             <img class="game-cover" src="{{ game.cover_image.url }}" alt="Okładka: {{ game.title }}" />
@@ -86,6 +93,13 @@
         </article>
       {% endfor %}
     </div>
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+    {% endif %}
+      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+    {% endif %}
   {% else %}
     <p class="surface surface-body quiet">Nie znaleziono gier dla wybranych filtrów.</p>
   {% endif %}

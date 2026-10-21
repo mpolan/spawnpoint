@@ -42,6 +42,7 @@
       <div>
         <label class="form-label" for="sort-by">Sortuj</label>
         <select class="form-select" id="sort-by" name="sort">
+          <option value="popular"{% if sort_value == 'popular' %} selected{% endif %}>Najpopularniejsze</option>
           <option value="title_a_z"{% if sort_value == 'title_a_z' %} selected{% endif %}>Tytuł A–Z</option>
           <option value="title_z_a"{% if sort_value == 'title_z_a' %} selected{% endif %}>Tytuł Z–A</option>
           <option value="premiere_newest"{% if sort_value == 'premiere_newest' %} selected{% endif %}>Premiera: najnowsze</option>

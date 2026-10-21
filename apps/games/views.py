@@ -13,7 +13,7 @@ SORT_OPTIONS ={
     "title_z_a": "-title",
     "premiere_newest":F("release_date").desc(nulls_last=True),
     "premiere_oldest":F("release_date").asc(nulls_last=True),
-    #...
+    "popular": F("igdb_rating_count").desc(nulls_last=True),
 }
 
 class GameListView(ListView):
@@ -29,7 +29,7 @@ class GameListView(ListView):
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
         #? Sort:
-        sort = self.request.GET.get("sort", "").strip()
+        sort = self.request.GET.get("sort", "popular").strip()
 
         if query:
             queryset = queryset.filter(
@@ -61,7 +61,11 @@ class GameListView(ListView):
         elif game_type == "expansion":
             queryset = queryset.filter(igdb_game_type="Expansion")
         
-        queryset = queryset.order_by(SORT_OPTIONS.get(sort, "title"))
+        queryset = queryset.order_by(
+            SORT_OPTIONS.get(sort, SORT_OPTIONS['popular']),
+            "title",
+            "pk"
+        )
         
         queryset = queryset.distinct()
         return queryset
@@ -71,7 +75,7 @@ class GameListView(ListView):
         query = self.request.GET.get("q", "").strip()
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
-        sort = self.request.GET.get("sort", "").strip()
+        sort = self.request.GET.get("sort", "popular").strip()
 
         context['q_value'] = query
         context['genre_value'] = genre

@@ -34,3 +34,25 @@ def mark_as_read(request, pk: int):
         url = reverse("home")
 
     return redirect(url)
+
+@login_required
+@require_POST
+def delete_notification(request, pk: int):
+    notification = get_object_or_404(
+        Notification,
+        pk=pk,
+        recipient=request.user,
+    )
+
+    notification.delete()
+
+    next_url = request.POST.get("next") or reverse("home")
+
+    if not url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = reverse("home")
+
+    return redirect(next_url)

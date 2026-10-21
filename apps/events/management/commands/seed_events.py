@@ -1,6 +1,8 @@
 
+import json
 from datetime import datetime, time, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -9,11 +11,13 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps import games
 from apps.events.models import Event, EventOccurrence, EventRegistration
 from apps.games.models import Game
 
 
 User = get_user_model()
+TOP_50_PATH = Path(games.__file__).resolve().parent / "data" / "top_50.json"
 
 def slot(
     days,
@@ -39,12 +43,13 @@ def slot(
     }
 
 
+# Game references use IGDB IDs from top_50.json, independent of local slugs.
 EVENTS_DATA = [
     {
-        "title": "Cyberpunk 2077 - wspólne kontrakty",
-        "description": "Cotygodniowe wspólne sesje dla fanów Cyberpunka.",
+        "title": "Grand Theft Auto V - wspólne kontrakty",
+        "description": "Cotygodniowe wspólne sesje dla fanów GTA V.",
         "organizer": "anna",
-        "games": ["cyberpunk-2077"],
+        "games": [1020],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.WEEKLY,
         "recurrence_description": "Spotkania co tydzień o 20:00.",
@@ -61,10 +66,10 @@ EVENTS_DATA = [
         ],
     },
     {
-        "title": "Wieczór indie - Hollow Knight i Hades",
+        "title": "Wieczór indie - Hollow Knight i Undertale",
         "description": "Spotkania dla fanów niezależnych gier.",
         "organizer": "kuba",
-        "games": ["hollow-knight", "hades"],
+        "games": [14593, 12517],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.WEEKLY,
         "recurrence_description": "Raz w tygodniu, bez limitu uczestników.",
@@ -77,10 +82,10 @@ EVENTS_DATA = [
         ],
     },
     {
-        "title": "DOOM Eternal - turniej LAN Białystok",
+        "title": "Doom - turniej LAN Białystok",
         "description": "Stacjonarny turniej z ograniczoną liczbą miejsc.",
         "organizer": "anna",
-        "games": ["doom-eternal"],
+        "games": [7351],
         "category": Event.CategoryType.SPECIAL,
         "recurrence": Event.RecurrenceType.NONE,
         "recurrence_description": "",
@@ -103,7 +108,7 @@ EVENTS_DATA = [
         "title": "Elden Ring - weekendowe wyprawy",
         "description": "Wspólne eksplorowanie świata Elden Ring.",
         "organizer": "ola",
-        "games": ["elden-ring"],
+        "games": [119133],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.CUSTOM,
         "recurrence_description": "Spotkania co dwa tygodnie.",
@@ -117,10 +122,10 @@ EVENTS_DATA = [
         ],
     },
     {
-        "title": "Civilization VI - liga strategów",
-        "description": "Regularne rozgrywki strategiczne.",
+        "title": "Minecraft: Java Edition - wspólne budowanie",
+        "description": "Regularne spotkania na wspólnym serwerze Minecraft.",
         "organizer": "kuba",
-        "games": ["sid-meiers-civilization-vi"],
+        "games": [121],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.MONTHLY,
         "recurrence_description": "Spotkania planowane raz w miesiącu.",
@@ -156,10 +161,10 @@ EVENTS_DATA = [
         ],
     },
     {
-        "title": "Kooperacyjny maraton It Takes Two",
+        "title": "Kooperacyjny maraton Portal 2",
         "description": "Specjalny wieczór wspólnej rozgrywki.",
         "organizer": "ola",
-        "games": ["it-takes-two"],
+        "games": [72],
         "category": Event.CategoryType.SPECIAL,
         "recurrence": Event.RecurrenceType.NONE,
         "recurrence_description": "",
@@ -178,7 +183,7 @@ EVENTS_DATA = [
         "title": "Stardew Valley - archiwalne spotkanie",
         "description": "Zakończone spotkanie społeczności.",
         "organizer": "anna",
-        "games": ["stardew-valley"],
+        "games": [17000],
         "category": Event.CategoryType.REGULAR,
         "recurrence": Event.RecurrenceType.NONE,
         "recurrence_description": "",
@@ -190,10 +195,10 @@ EVENTS_DATA = [
         ],
     },
     {
-        "title": "Baldur's Gate 3 - projekt turnieju",
+        "title": "The Witcher 3: Wild Hunt - projekt spotkania",
         "description": "Wydarzenie w przygotowaniu. Brak terminów.",
         "organizer": "michal",
-        "games": ["baldurs-gate-3"],
+        "games": [1942],
         "category": Event.CategoryType.SPECIAL,
         "recurrence": Event.RecurrenceType.NONE,
         "recurrence_description": "",
@@ -213,21 +218,37 @@ def make_datetime(days, hour):
 
 
 def seed_data():
-    games_by_slug = Game.objects.in_bulk(field_name="slug")
+    try:
+        with TOP_50_PATH.open(encoding="utf-8") as source:
+            top_games = {game["id"]: game["name"] for game in json.load(source)}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise CommandError(f"Nie można wczytać listy gier {TOP_50_PATH}: {exc}") from exc
 
     required_games = {
-        slug
+        igdb_id
         for data in EVENTS_DATA
-        for slug in data["games"]
+        for igdb_id in data["games"]
     }
 
-    missing_games = required_games - set(games_by_slug)
+    outside_top_50 = required_games - set(top_games)
+    if outside_top_50:
+        raise CommandError(
+            "Gry wydarzeń nie występują w top_50.json (IGDB ID): "
+            + ", ".join(map(str, sorted(outside_top_50)))
+            + ". Zaktualizuj EVENTS_DATA."
+        )
+
+    games_by_igdb_id = Game.objects.in_bulk(required_games, field_name="igdb_id")
+    missing_games = required_games - set(games_by_igdb_id)
 
     if missing_games:
         raise CommandError(
             "Brak gier: "
-            + ", ".join(sorted(missing_games))
-            + ". Uruchom najpierw python manage.py seed_games."
+            + ", ".join(
+                f"{top_games[igdb_id]} (IGDB ID: {igdb_id})"
+                for igdb_id in sorted(missing_games)
+            )
+            + ". Uruchom najpierw python manage.py sync_top_50_games."
         )
 
 
@@ -283,8 +304,8 @@ def seed_data():
             created_events += 1
 
         event.games.set([
-            games_by_slug[slug]
-            for slug in data["games"]
+            games_by_igdb_id[igdb_id]
+            for igdb_id in data["games"]
         ])
 
         # Zachowujemy już istniejące terminy i zapisy.
@@ -348,7 +369,7 @@ def seed_data():
 
 
 class Command(BaseCommand):
-    help = "Seed development database with sample events."
+    help = "Seed sample events using IGDB games synchronized from top_50.json."
 
     def handle(self, *args, **options):
         if not settings.DEBUG:

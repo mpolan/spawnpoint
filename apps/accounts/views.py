@@ -16,6 +16,7 @@ class UserListView(ListView):
     model = User
     template_name='users/list.html'
     context_object_name='profile_users'
+    paginate_by=10
 
     def get_queryset(self):
         queryset = super().get_queryset().exclude(pk=self.request.user.pk)
@@ -26,7 +27,7 @@ class UserListView(ListView):
                 Q(username__icontains=query) |
                 Q(display_name__icontains=query)
             )
-        return queryset
+        return queryset.order_by("username", "pk")
     
 
     def get_context_data(self, **kwargs):

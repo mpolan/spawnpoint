@@ -1,10 +1,17 @@
 {% extends 'base.html' %}
+
+{% block title %}Zarządzaj terminem{% endblock %}
+
 {% block content %}
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Zapisz</button>
-  </form>
-  <hr />
-  <a href="{% url 'events:detail' event_slug%}">&lt; Back</a>
+  <section class="surface surface-body form-panel">
+    <header class="page-heading"><h1>Zarządzaj terminem</h1></header>
+    <form method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="form-actions">
+        <button class="btn btn-accent" type="submit">Zapisz termin</button>
+        <a class="btn btn-outline-light" href="{% url 'events:detail' event_slug %}">Wróć do wydarzenia</a>
+      </div>
+    </form>
+  </section>
 {% endblock %}

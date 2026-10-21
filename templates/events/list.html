@@ -1,29 +1,74 @@
-
 {% extends 'base.html' %}
 
+{% block title %}Wydarzenia{% endblock %}
+
 {% block content %}
-<h1>Wydarzenia</h1>
-<a href="{% url 'events:my-registrations' %}">Moje Zapisy</a>
-{% if user_is_organizer %}
-<a href="{% url 'events:create-event' %}">Dodaj Event</a>
+  <header class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div><h1>Wydarzenia</h1><p>Spotkania graczy i wspólne sesje.</p></div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-light" href="{% url 'events:my-registrations' %}">Moje zapisy</a>
+      {% if user_is_organizer %}<a class="btn btn-accent" href="{% url 'events:create-event' %}">Utwórz wydarzenie</a>{% endif %}
+    </div>
+  </header>
+  {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+  {% endif %}
+  Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+  {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+  {% endif %}
+  <div class="d-grid gap-3">
+    {% for event in events %}
+      {% with next_occurrence=event.upcoming_occurrences.0 %}
+      <article class="surface surface-body event-card">
+        <div class="event-date">
+          {% if next_occurrence %}
+            <time datetime="{{ next_occurrence.starts_at|date:'c' }}">
+              <span class="event-date-day">{{ next_occurrence.starts_at|date:'d' }}</span>
+              <span>{{ next_occurrence.starts_at|date:'M Y' }}</span>
+              <strong>{{ next_occurrence.starts_at|date:'H:i' }}</strong>
+            </time>
+          {% else %}<span class="quiet">Brak nadchodzącego terminu</span>{% endif %}
+        </div>
+        <div class="event-card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <h2 class="h4 mb-2"><a href="{% url 'events:detail' event.slug %}">{{ event.title }}</a></h2>
+            <span class="status-label{% if event.status == 'DR' %} status-warning{% endif %}">{{ event.get_status_display }}</span>
+          </div>
+          {% if event.description %}<p class="quiet mb-2">{{ event.description|truncatewords:30 }}</p>{% endif %}
+          <div class="event-meta">
+            <span>Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></span>
+            <span>{{ event.get_category_display }}</span>
+            <span>{{ event.get_recurrence_display }}</span>
+          </div>
+          {% if event.games.all %}<ul class="tag-list" aria-label="Powiązane gry">{% for game in event.games.all %}<li><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></li>{% endfor %}</ul>{% endif %}
+          {% if next_occurrence %}
+            <div class="event-card-footer">
+              <span>{{ next_occurrence.get_mode_display }}</span>
+              {% if next_occurrence.ui_available_slots == 0 %}<span class="status-label status-warning">Brak miejsc</span>
+              {% elif next_occurrence.ui_available_slots is None %}<span class="quiet">Miejsca bez limitu</span>
+              {% else %}<span class="quiet">Wolne miejsca: {{ next_occurrence.ui_available_slots }}</span>{% endif %}
+              <a href="{% url 'events:detail' event.slug %}">Terminy i zapisy</a>
+            </div>
+          {% endif %}
+        </div>
+      </article>
+      {% endwith %}
+    {% empty %}
+      <p class="surface surface-body quiet">Brak wydarzeń do wyświetlenia.</p>
+    {% endfor %}
+    {% if is_paginated %}
+      <nav aria-label="Paginacja">
+    {% if page_obj.has_previous %}
+      <a href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+    {% endif %}
+
+    <span>Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</span>
+
+    {% if page_obj.has_next %}
+      <a href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+    {% endif %}
+  </nav>
 {% endif %}
-{% for event in events %}
-  <div>
-    <h2>
-      <a href="{% url 'events:detail' event.slug %}">
-        {{ event.title }}
-      </a>
-    </h2>
-
-    <p>{{ event.description|truncatewords:30 }}</p>
-    <p>Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></p>
-    <p>Kategoria: {{ event.get_category_display }}</p>
-    <p>Cykliczność: {{ event.get_recurrence_display }}</p>
-    <p>Najbliższe wydarzenie: {{event.nearest_start}}</p>
-    <hr>
   </div>
-{% empty %}
-  <p>Brak wydarzeń do wyświetlenia.</p>
-{% endfor %}
-
 {% endblock %}

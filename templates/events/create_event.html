@@ -1,10 +1,17 @@
 {% extends 'base.html' %}
+
+{% block title %}Utwórz wydarzenie{% endblock %}
+
 {% block content %}
-  <form action="{% url 'events:create-event' %}" method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Dodaj</button>
-  </form>
-  <hr />
-  <a href="{% url 'events:list' %}">&lt; Back</a>
+  <section class="surface surface-body form-panel">
+    <header class="page-heading"><h1>Utwórz wydarzenie</h1></header>
+    <form action="{% url 'events:create-event' %}" method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="form-actions">
+        <button class="btn btn-accent" type="submit">Dodaj wydarzenie</button>
+        <a class="btn btn-outline-light" href="{% url 'events:list' %}">Anuluj</a>
+      </div>
+    </form>
+  </section>
 {% endblock %}

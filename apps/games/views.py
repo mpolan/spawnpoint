@@ -7,19 +7,30 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 
 from .models import Game, Genre, Platform, Review, GameFollow
 from .forms import CreateReviewForm
+from .services.ranking import annotate_bayesian_ranking
 
-SORT_OPTIONS ={
+SORT_OPTIONS = {
+    "bayesian": F("bayesian_score").desc(nulls_last=True),
+    "popular": F("igdb_rating_count").desc(nulls_last=True),
     "title_a_z": "title",
     "title_z_a": "-title",
-    "premiere_newest":F("release_date").desc(nulls_last=True),
-    "premiere_oldest":F("release_date").asc(nulls_last=True),
-    #...
+    "premiere_newest": F("release_date").desc(nulls_last=True),
+    "premiere_oldest": F("release_date").asc(nulls_last=True),
 }
 
 class GameListView(ListView):
     model = Game
     template_name='games/list.html'
     context_object_name='games'
+    paginate_by = 20
+
+    def get_sort(self):
+        sort = self.request.GET.get("sort", "bayesian").strip()
+
+        if sort not in SORT_OPTIONS:
+            return "bayesian"
+
+        return sort
 
     def get_queryset(self):
         queryset = super().get_queryset().prefetch_related("platforms", "genres")
@@ -28,7 +39,7 @@ class GameListView(ListView):
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
         #? Sort:
-        sort = self.request.GET.get("sort", "").strip()
+        sort = self.get_sort()
 
         if query:
             queryset = queryset.filter(
@@ -43,8 +54,30 @@ class GameListView(ListView):
             queryset = queryset.filter(
                 Q(platforms__slug=platform)
             )
+        if sort == "bayesian":
+            queryset = annotate_bayesian_ranking(queryset)
 
-        queryset = queryset.order_by(SORT_OPTIONS.get(sort, "title"))
+        game_type = self.request.GET.get("type", "games").strip()
+
+        if game_type not in {"games", "all", "dlc", "expansion"}:
+            game_type = "games"
+
+        if game_type == "games":
+            queryset = queryset.exclude(
+                igdb_game_type__in=["DLC", "Expansion"]
+            )
+
+        elif game_type == "dlc":
+            queryset = queryset.filter(igdb_game_type="DLC")
+
+        elif game_type == "expansion":
+            queryset = queryset.filter(igdb_game_type="Expansion")
+        
+        queryset = queryset.order_by(
+            SORT_OPTIONS.get(sort, SORT_OPTIONS['popular']),
+            "title",
+            "pk"
+        )
         
         queryset = queryset.distinct()
         return queryset
@@ -54,12 +87,13 @@ class GameListView(ListView):
         query = self.request.GET.get("q", "").strip()
         genre = self.request.GET.get("genre", "").strip()
         platform = self.request.GET.get("platform", "").strip()
-        sort = self.request.GET.get("sort", "").strip()
+        sort = self.get_sort()
 
         context['q_value'] = query
         context['genre_value'] = genre
         context['platform_value'] = platform
         context['sort_value'] = sort
+        context["type_value"] = self.request.GET.get("type", "games")
         context['genres'] = Genre.objects.order_by('name')
         context['platforms'] = Platform.objects.order_by('name')
         
@@ -73,6 +107,9 @@ class GameDetailView(DetailView):
     slug_field='slug'
     slug_url_kwarg='slug'
     context_object_name='game'
+
+    def get_queryset(self):
+        return super().get_queryset().prefetch_related("dlcs", "expansions")
 
     def get_context_data(self, **kwargs) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)

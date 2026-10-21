@@ -1,108 +1,127 @@
 {% extends 'base.html' %}
 
+{% block title %}Gry{% endblock %}
+
 {% block content %}
-  <h1>Games</h1>
-  <p>List of games available in the system.</p>
+  <header class="page-heading">
+    <h1>Gry</h1>
+    <p>Przeglądaj katalog i znajdź kolejny tytuł do ogrania.</p>
+  </header>
 
-  <form action="{% url 'games:list' %}" method="get">
-    <label for="game-query">Nazwa:</label>
-    <input type="text" id="game-query" name="q" value="{{ q_value }}" />
-
-    <label for="game-genre">Gatunek:</label>
-    <select id="game-genre" name="genre">
-      <option value="">Wszystkie gatunki</option>
-      {% for genre in genres %}
-        {% if genre.slug == genre_value %}
-          <option value="{{ genre.slug }}" selected>{{ genre.name }}</option>
-        {% else %}
-          <option value="{{ genre.slug }}">{{ genre.name }}</option>
-        {% endif %}
-      {% endfor %}
-    </select>
-
-    <label for="game-platform">Platforma:</label>
-    <select id="game-platform" name="platform">
-      <option value="">Wszystkie platformy</option>
-      {% for platform in platforms %}
-        {% if platform.slug == platform_value %}
-          <option value="{{ platform.slug }}" selected>{{ platform.name }}</option>
-        {% else %}
-          <option value="{{ platform.slug }}">{{ platform.name }}</option>
-        {% endif %}
-      {% endfor %}
-    </select>
-
-    <label for="sort-by">Sortowanie:</label>
-    <select id="sort-by" name="sort">
-      {% if sort_value == 'title_a_z' %}
-        <option value="title_a_z" selected>Tytuł A-Z</option>
-      {% else %}
-        <option value="title_a_z">Tytuł A-Z</option>
-      {% endif %}
-      {% if sort_value == 'title_z_a' %}
-        <option value="title_z_a" selected>Tytuł Z-A</option>
-      {% else %}
-        <option value="title_z_a">Tytuł Z-A</option>
-      {% endif %}
-      {% if sort_value == 'premiere_newest' %}
-        <option value="premiere_newest" selected>Premiera - najnowsze</option>
-      {% else %}
-        <option value="premiere_newest">Premiera - najnowsze</option>
-      {% endif %}
-      {% if sort_value == 'premiere_oldest' %}
-        <option value="premiere_oldest" selected>Premiera - najstarsze</option>
-      {% else %}
-        <option value="premiere_oldest">Premiera - najstarsze</option>
-      {% endif %}
-    </select>
-
-    <button type="submit">Szukaj</button>
-    {% if q_value or genre_value or platform_value or sort_value %}
+  <form class="surface surface-body catalog-filters mb-3" action="{% url 'games:list' %}" method="get">
+    <label class="form-label" for="game-query">Szukaj gry</label>
+    <div class="search-toolbar">
+      <input class="form-control" type="search" id="game-query" name="q" value="{{ q_value }}" placeholder="Wpisz tytuł gry" />
+      <button class="btn btn-accent" type="submit">Pokaż gry</button>
+      <button class="btn btn-outline-light filter-toggle" type="button" aria-controls="catalog-fields" aria-expanded="false" hidden>Filtry i sortowanie</button>
+    </div>
+    <div class="catalog-fields{% if genre_value or platform_value or type_value != 'games' or sort_value != 'bayesian' %} is-open{% endif %}" id="catalog-fields">      <div>
+        <label class="form-label" for="game-type">Typ gry</label>
+        <select class="form-select" id="game-type" name="type">
+          <option value="games">Gry (domyślnie)</option>
+          <option value="all"{% if type_value == "all" %} selected{% endif %}>Wszystkie typy</option>
+          <option value="dlc"{% if type_value == "dlc" %} selected{% endif %}>DLC</option>
+          <option value="expansion"{% if type_value == "expansion" %} selected{% endif %}>Rozszerzenia</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="game-genre">Gatunek</label>
+        <select class="form-select" id="game-genre" name="genre">
+          <option value="">Wszystkie gatunki</option>
+          {% for genre in genres %}<option value="{{ genre.slug }}"{% if genre.slug == genre_value %} selected{% endif %}>{{ genre.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="game-platform">Platforma</label>
+        <select class="form-select" id="game-platform" name="platform">
+          <option value="">Wszystkie platformy</option>
+          {% for platform in platforms %}<option value="{{ platform.slug }}"{% if platform.slug == platform_value %} selected{% endif %}>{{ platform.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="sort-by">Sortuj</label>
+          <select class="form-select" id="sort-by" name="sort">
+            <option value="bayesian"{% if sort_value == 'bayesian' %} selected{% endif %}>
+              Ranking (domyślnie)
+            </option>
+            <option value="popular"{% if sort_value == 'popular' %} selected{% endif %}>
+              Najpopularniejsze
+            </option>
+            <option value="title_a_z"{% if sort_value == 'title_a_z' %} selected{% endif %}>
+              Tytuł A–Z
+            </option>
+            <option value="title_z_a"{% if sort_value == 'title_z_a' %} selected{% endif %}>
+              Tytuł Z–A
+            </option>
+            <option value="premiere_newest"{% if sort_value == 'premiere_newest' %} selected{% endif %}>
+              Premiera: najnowsze
+            </option>
+            <option value="premiere_oldest"{% if sort_value == 'premiere_oldest' %} selected{% endif %}>
+              Premiera: najstarsze
+            </option>
+          </select>
+      </div>
+    </div>
+  </form>
+  <div class="results-toolbar">
+    <p class="quiet mb-0">Liczba wyników: <strong>{{ page_obj.paginator.count }}</strong></p>
+    {% if q_value or genre_value or platform_value or type_value != 'games' or sort_value != 'bayesian' %}
       <a href="{% url 'games:list' %}">Wyczyść filtry</a>
     {% endif %}
-  </form>
+  </div>
 
   {% if games %}
-    <ul>
-      {% for game in games %}
-        <li>
+    {% if is_paginated %}
+      <nav aria-label="Paginacja">
+        {% if page_obj.has_previous %}
+          <a href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+        {% endif %}
+
+        <span>Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</span>
+
+        {% if page_obj.has_next %}
+          <a href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+    <div class="game-grid">
+      {% for game in page_obj %}
+        <article class="game-entry">
           {% if game.cover_image %}
-            <img src="{{ game.cover_image.url }}" alt="{{ game.title }}" />
+            <img class="game-cover" src="{{ game.cover_image.url }}" alt="Okładka: {{ game.title }}" />
+          {% elif game.igdb_cover_id %}
+            <img class="game-cover" src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ game.igdb_cover_id }}.jpg" alt="Okładka: {{ game.title }}" />
+          {% else %}
+            <div class="game-cover d-grid place-items-center" aria-hidden="true"></div>
           {% endif %}
-          <h2><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></h2>
-          <p>{{ game.slug }}</p>
-          {% if game.description %}
-            <p>{{ game.description|truncatewords:25 }}</p>
-          {% endif %}
-          {% if game.release_date %}
-            <p>Release date: {{ game.release_date }}</p>
-          {% endif %}
-          {% if game.developer %}
-            <p>Developer: {{ game.developer }}</p>
-          {% endif %}
-          {% if game.publisher %}
-            <p>Publisher: {{ game.publisher }}</p>
-          {% endif %}
-          {% if game.platforms.all %}
-            <p>Platforms:</p>
-            <ul>
-              {% for platform in game.platforms.all %}
-                <li>{{ platform.name }}</li>
-              {% endfor %}
-            </ul>
-          {% endif %}
-          {% if game.genres.all %}
-            <p>Genres:</p>
-            <ul>
-              {% for genre in game.genres.all %}
-                <li>{{ genre.name }}</li>
-              {% endfor %}
-            </ul>
-          {% endif %}
-        </li>
+          <div>
+            <h2><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></h2>
+            {% if game.release_date %}<p class="quiet small">Premiera: {{ game.release_date|date:"d.m.Y" }}</p>{% endif %}
+            {% if game.description %}<p class="small">{{ game.description|truncatewords:22 }}</p>{% endif %}
+            {% if game.developer %}<p class="small quiet mb-1">Studio: {{ game.developer }}</p>{% endif %}
+            {% if game.publisher %}<p class="small quiet mb-1">Wydawca: {{ game.publisher }}</p>{% endif %}
+            {% if game.platforms.all %}
+              <ul class="tag-list" aria-label="Platformy">
+                {% for platform in game.platforms.all %}<li>{{ platform.name }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+            {% if game.genres.all %}
+              <ul class="tag-list" aria-label="Gatunki">
+                {% for genre in game.genres.all %}<li>{{ genre.name }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        </article>
       {% endfor %}
-    </ul>
+    </div>
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+    {% endif %}
+      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+    {% endif %}
   {% else %}
-    <p>No games available.</p>
+    <p class="surface surface-body quiet">Nie znaleziono gier dla wybranych filtrów.</p>
   {% endif %}
 {% endblock %}

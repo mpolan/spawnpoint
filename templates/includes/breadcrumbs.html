@@ -1,0 +1,40 @@
+{% with route=request.resolver_match %}
+{% if route.namespace %}
+<nav class="page-breadcrumbs" aria-label="Ścieżka nawigacji">
+  <ol>
+    <li><a href="{% url 'home' %}">Start</a></li>
+    {% if route.namespace == 'games' %}
+      {% if route.url_name == 'list' %}<li aria-current="page">Gry</li>{% else %}
+        <li><a href="{% url 'games:list' %}">Gry</a></li>
+        {% if game %}<li aria-current="page">{{ game.title }}</li>
+        {% elif object.game %}<li><a href="{% url 'games:detail' object.game.slug %}">{{ object.game.title }}</a></li><li aria-current="page">Recenzja</li>
+        {% else %}<li aria-current="page">Szczegóły</li>{% endif %}
+      {% endif %}
+    {% elif route.namespace == 'events' %}
+      {% if route.url_name == 'list' %}<li aria-current="page">Wydarzenia</li>{% else %}
+        <li><a href="{% url 'events:list' %}">Wydarzenia</a></li>
+        {% if route.url_name == 'detail' %}<li aria-current="page">{{ event.title }}</li>
+        {% elif route.url_name == 'calendar' %}<li aria-current="page">Kalendarz</li>
+        {% elif route.url_name == 'my-registrations' %}<li aria-current="page">Moje zapisy</li>
+        {% elif route.url_name == 'create-event' %}<li aria-current="page">Nowe wydarzenie</li>
+        {% elif route.url_name == 'coorganizer-dashboard' %}<li aria-current="page">Panel współorganizatora</li>
+        {% elif route.url_name == 'update-event' %}<li><a href="{% url 'events:detail' object.slug %}">{{ object.title }}</a></li><li aria-current="page">Edycja</li>
+        {% elif event %}<li><a href="{% url 'events:detail' event.slug %}">{{ event.title }}</a></li><li aria-current="page">Zarządzanie</li>
+        {% elif event_slug %}<li><a href="{% url 'events:detail' event_slug %}">Wydarzenie</a></li><li aria-current="page">Termin</li>
+        {% else %}<li aria-current="page">Zarządzanie</li>{% endif %}
+      {% endif %}
+    {% elif route.namespace == 'accounts' %}
+      {% if route.url_name == 'list' %}<li aria-current="page">Gracze</li>{% else %}
+        <li><a href="{% url 'accounts:list' %}">Gracze</a></li>
+        {% if route.url_name == 'edit' %}<li><a href="{% url 'accounts:me' %}">Moje konto</a></li><li aria-current="page">Edycja profilu</li>
+        {% elif profile_user %}<li aria-current="page">{{ profile_user.get_display_name }}</li>
+        {% elif route.url_name == 'friends_dashboard' %}<li aria-current="page">Znajomi</li>
+        {% elif route.url_name == 'login' %}<li aria-current="page">Logowanie</li>
+        {% elif route.url_name == 'register' %}<li aria-current="page">Rejestracja</li>
+        {% else %}<li aria-current="page">Konto</li>{% endif %}
+      {% endif %}
+    {% endif %}
+  </ol>
+</nav>
+{% endif %}
+{% endwith %}

@@ -26,7 +26,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes", "y")
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost;127.0.0.1").split(";")
-
+CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "localhost;127.0.0.1").split(";")
 
 # Application definition
 
@@ -142,8 +142,8 @@ LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
+IGDB_CLIENT_ID = os.environ.get("IGDB_CLIENT_ID")
+IGDB_CLIENT_SECRET = os.environ.get("IGDB_CLIENT_SECRET")
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

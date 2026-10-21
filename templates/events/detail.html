@@ -1,173 +1,126 @@
 {% extends 'base.html' %}
 
+{% block title %}{{ event.title }}{% endblock %}
+
 {% block content %}
-  <a href="{% url 'events:list' %}">← Wszystkie wydarzenia</a>
-
-  <h1>{{ event.title }}</h1>
-
-  <p>{{ event.description }}</p>
-
-  <p>
-    Organizator:
-    <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a>
-  </p>
-
-  <p>Kategoria: {{ event.get_category_display }}</p>
-  <p>Status: {{ event.get_status_display }}</p>
-  <p>Cykliczność: {{ event.get_recurrence_display }}</p>
-
-  {% if event.recurrence_description %}
-    <p>{{ event.recurrence_description }}</p>
-  {% endif %}
-
-  <h2>Powiązane gry</h2>
-
-  <ul>
-    {% for game in event.games.all %}
-      <li>
-        <a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a>
-      </li>
-    {% empty %}
-      <li>Brak powiązanych gier.</li>
-    {% endfor %}
-  </ul>
-
-  <h2>Terminy wydarzenia</h2>
-
-  {% for occurrence in event.occurrences.all %}
-    {% with available_slots=occurrence.available_slots %}
-      <div>
-        <h3>Termin #{{ forloop.counter }}</h3>
-
-        {# ============== OCCURRENCE STATUS ============== #}
-
-        {% if occurrence.status == 'CA' %}
-          <h3 style="color: red;">ANULOWANY</h3>
-        {% endif %}
-
-        {% if occurrence.ends_at <= now %}
-          <h3 style="color: orange;">Wydarzenie już się zakończyło</h3>
-        {% elif occurrence.starts_at <= now %}
-          <h3 style="color: royalblue;">Wydarzenie już się rozpoczęło</h3>
-        {% endif %}
-
-        <p>Początek: {{ occurrence.starts_at|date:'d.m.Y H:i' }}</p>
-
-        <p>Koniec: {{ occurrence.ends_at|date:'d.m.Y H:i' }}</p>
-
-        <p>Tryb: {{ occurrence.get_mode_display }}</p>
-        <p>Status: {{ occurrence.get_status_display }}</p>
-
-        {% if occurrence.location %}
-          <p>Lokalizacja: {{ occurrence.location }}</p>
-        {% endif %}
-
-        {# ============== MEETING LINK ============== #}
-
-        {% if occurrence.meeting_url and occurrence.status == 'SC' %}
-          {% if can_edit_occurrence or occurrence.pk in registered_occurrences_ids %}
-            <p>
-              Link:
-              <a href="{{ occurrence.meeting_url }}" target="_blank" rel="noopener noreferrer">Dołącz do spotkania</a>
-            </p>
-          {% endif %}
-        {% endif %}
-
-        {# ============== AVAILABLE SLOTS ============== #}
-
-        {% if available_slots == 0 %}
-          <p>Brak wolnych miejsc!</p>
-        {% else %}
-          <p>Wolne miejsca:
-            {{ available_slots|default_if_none:'Bez limitu' }}</p>
-        {% endif %}
-
-        <p>Cena: {{ occurrence.price }} PLN</p>
-
-        {# ============== REGISTRATION ============== #}
-
-        {% if event.status != 'PU' %}
-          <p>Wydarzenie nie zostało jeszcze opublikowane.</p>
-        {% elif occurrence.status == 'CA' %}
-          <p>Zapisy niedostępne — termin został anulowany.</p>
-        {% elif occurrence.pk in registered_occurrences_ids %}
-          <p>Jesteś zapisany na ten termin.</p>
-
-          {% if occurrence.starts_at > now %}
-            <form action="{% url 'events:unregister' occurrence.pk %}" method="post">
-              {% csrf_token %}
-              <button type="submit">Wypisz się</button>
-            </form>
-          {% endif %}
-        {% elif occurrence.starts_at <= now %}
-          <p>Zapisy niedostępne — termin już się rozpoczął.</p>
-        {% elif available_slots == 0 %}
-          <p>Nie możesz się zapisać — brak wolnych miejsc.</p>
-        {% elif user.is_authenticated %}
-          <form action="{% url 'events:register' occurrence.pk %}" method="post">
-            {% csrf_token %}
-            <button type="submit">Zapisz się</button>
-          </form>
-        {% else %}
-          <p>
-            <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Zaloguj się, aby zapisać się na wydarzenie.</a>
-          </p>
-        {% endif %}
-
-        {# ============== OCCURRENCE MANAGEMENT ============== #}
-
-        {% if can_edit_occurrence %}
-          <a href="{% url 'events:update-event-occurrence' occurrence.pk %}">Edytuj Termin</a>
-        {% endif %}
-
-        {% if can_cancel_occurrence and occurrence.status == 'SC' %}
-          <form action="{% url 'events:cancel-event-occurrence' occurrence.pk %}" method="post">
-            {% csrf_token %}
-            <button type="submit">Anuluj termin</button>
-          </form>
-        {% elif can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
-          <form action="{% url 'events:restore-event-occurrence' occurrence.pk %}" method="post">
-            {% csrf_token %}
-            <button type="submit">Przywróć termin</button>
-          </form>
-        {% endif %}
-
-        <hr />
+  <article class="surface surface-body">
+    <header class="page-heading">
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+        <div>
+          <h1>{{ event.title }}</h1>
+          <div class="event-meta">
+            <span>{{ event.get_category_display }}</span>
+            <span class="status-label{% if event.status == 'DR' %} status-warning{% endif %}">{{ event.get_status_display }}</span>
+            <span>{{ event.get_recurrence_display }}</span>
+          </div>
+        </div>
+        {% if can_edit %}<a class="btn btn-outline-light" href="{% url 'events:update-event' event.pk %}">Edytuj wydarzenie</a>{% endif %}
       </div>
-    {% endwith %}
-  {% empty %}
-    <p>Brak zaplanowanych terminów.</p>
-  {% endfor %}
+    </header>
+    <p>{{ event.description|linebreaksbr }}</p>
+    <p class="quiet">Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></p>
+    {% if event.recurrence_description %}<p class="quiet">{{ event.recurrence_description }}</p>{% endif %}
+  </article>
 
-  {# ============== EVENT MANAGEMENT ============== #}
+  <section class="section-block">
+    <h2 class="section-title">Powiązane gry</h2>
+    <ul class="collection-list">
+      {% for game in event.games.all %}
+        <li class="list-entry"><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></li>
+      {% empty %}
+        <li class="list-entry quiet">Brak powiązanych gier.</li>
+      {% endfor %}
+    </ul>
+  </section>
 
-  {% if can_publish_event and event.status == 'DR' %}
-    <form action="{% url 'events:publish' event.slug %}" method="post">
-      {% csrf_token %}
-      <button type="submit">Opublikuj</button>
-    </form>
-  {% endif %}
+  <section class="section-block">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h2 class="section-title mb-0">Terminy</h2>
+      {% if can_create_occurrence %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:create-event-occurrence' event.slug %}">Dodaj termin</a>{% endif %}
+    </div>
+    <div class="d-grid gap-3">
+      {% for occurrence in event.occurrences.all %}
+        {% with available_slots=occurrence.available_slots %}
+          <article class="surface surface-body">
+            <header class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+              <h3 class="h5 mb-0"><time datetime="{{ occurrence.starts_at|date:'c' }}">{{ occurrence.starts_at|date:'d.m.Y H:i' }}</time></h3>
+              <span class="status-label{% if occurrence.status == 'CA' %} status-danger{% endif %}">{{ occurrence.get_status_display }}</span>
+            </header>
+            {% if occurrence.status == 'CA' %}<p class="text-danger">Termin anulowany</p>{% endif %}
+            {% if occurrence.ends_at <= now %}
+              <p class="quiet">Wydarzenie zakończone</p>
+            {% elif occurrence.starts_at <= now %}
+              <p class="quiet">Wydarzenie już się rozpoczęło</p>
+            {% endif %}
 
-  {% if can_unpublish_event and event.status == 'PU' %}
-    <form action="{% url 'events:unpublish' event.slug %}" method="post">
-      {% csrf_token %}
-      <button type="submit">Cofnij publikację</button>
-    </form>
-  {% endif %}
+            <div class="row g-2">
+              <p class="col-sm-6 mb-1"><span class="quiet">Początek:</span> {{ occurrence.starts_at|date:'d.m.Y H:i' }}</p>
+              <p class="col-sm-6 mb-1"><span class="quiet">Koniec:</span> {{ occurrence.ends_at|date:'d.m.Y H:i' }}</p>
+              <p class="col-sm-6 mb-1"><span class="quiet">Tryb:</span> {{ occurrence.get_mode_display }}</p>
+              {% if occurrence.location %}<p class="col-sm-6 mb-1"><span class="quiet">Lokalizacja:</span> {{ occurrence.location }}</p>{% endif %}
+            </div>
 
-  {% if can_edit %}
-    <a href="{% url 'events:update-event' event.pk %}">Edytuj Event</a>
-  {% endif %}
+            {% if occurrence.meeting_url and occurrence.status == 'SC' %}
+              {% if can_edit_occurrence or occurrence.pk in registered_occurrences_ids %}
+                <p class="mt-3"><a class="btn btn-outline-light btn-sm" href="{{ occurrence.meeting_url }}" target="_blank" rel="noopener noreferrer">Dołącz do spotkania</a></p>
+              {% endif %}
+            {% endif %}
 
-  {% if can_manage_coorganizers %}
-    <a href="{% url 'events:coorganizer-manage' event.slug %}">Zarządzaj współorganizatorami</a>
-  {% endif %}
+            <div class="event-meta my-3">
+              {% if available_slots == 0 %}<span class="status-label status-warning">Brak wolnych miejsc</span>{% else %}<span>Miejsca: {{ available_slots|default_if_none:'Bez limitu' }}</span>{% endif %}
+              <span>Cena: {{ occurrence.price }} PLN</span>
+            </div>
 
-  {% if can_delete %}
-    <a href="{% url 'events:delete-event' event.pk %}">Usuń Event</a>
-  {% endif %}
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              {% if event.status != 'PU' %}
+                <p class="quiet mb-0">Wydarzenie nie zostało jeszcze opublikowane.</p>
+              {% elif occurrence.status == 'CA' %}
+                <p class="quiet mb-0">Zapisy niedostępne — termin anulowany.</p>
+              {% elif occurrence.pk in registered_occurrences_ids %}
+                <p class="status-label status-success mb-0">Jesteś zapisany na ten termin.</p>
+                {% if occurrence.starts_at > now %}
+                  <form class="inline-form" action="{% url 'events:unregister' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Wypisz się</button></form>
+                {% endif %}
+              {% elif occurrence.starts_at <= now %}
+                <p class="quiet mb-0">Zapisy niedostępne — termin już się rozpoczął.</p>
+              {% elif available_slots == 0 %}
+                <p class="quiet mb-0">Brak wolnych miejsc.</p>
+              {% elif user.is_authenticated %}
+                <form class="inline-form" action="{% url 'events:register' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-accent btn-sm" type="submit">Zapisz się</button></form>
+              {% else %}
+                <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Zaloguj się, aby zapisać się na wydarzenie</a>
+              {% endif %}
+            </div>
 
-  {% if can_create_occurrence %}
-    <a href="{% url 'events:create-event-occurrence' event.slug %}">Dodaj Termin</a>
-  {% endif %}
+            {% if can_edit_occurrence or can_cancel_occurrence and occurrence.status == 'SC' or can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
+              <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+                {% if can_edit_occurrence %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:update-event-occurrence' occurrence.pk %}">Edytuj termin</a>{% endif %}
+                {% if can_cancel_occurrence and occurrence.status == 'SC' %}
+                  <form class="inline-form" action="{% url 'events:cancel-event-occurrence' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Anuluj termin</button></form>
+                {% elif can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
+                  <form class="inline-form" action="{% url 'events:restore-event-occurrence' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Przywróć termin</button></form>
+                {% endif %}
+              </div>
+            {% endif %}
+          </article>
+        {% endwith %}
+      {% empty %}
+        <p class="surface surface-body quiet">Brak zaplanowanych terminów.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section-block">
+    <h2 class="section-title">Zarządzanie wydarzeniem</h2>
+    <div class="d-flex flex-wrap gap-2">
+      {% if can_publish_event and event.status == 'DR' %}
+        <form class="inline-form" action="{% url 'events:publish' event.slug %}" method="post">{% csrf_token %}<button class="btn btn-accent btn-sm" type="submit">Opublikuj</button></form>
+      {% endif %}
+      {% if can_unpublish_event and event.status == 'PU' %}
+        <form class="inline-form" action="{% url 'events:unpublish' event.slug %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Cofnij publikację</button></form>
+      {% endif %}
+      {% if can_manage_coorganizers %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:coorganizer-manage' event.slug %}">Zarządzaj współorganizatorami</a>{% endif %}
+      {% if can_delete %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:delete-event' event.pk %}">Usuń wydarzenie</a>{% endif %}
+    </div>
+  </section>
 {% endblock %}

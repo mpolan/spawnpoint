@@ -1,34 +1,34 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block title %}Kalendarz wydarzeń{% endblock %}
+
 {% block extra_css %}
-  <!-- STYLESHEETS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/skeleton.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/theme.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/palettes/purple.css" />
 {% endblock %}
 
 {% block content %}
-  <h1>Kalendarz wydarzeń</h1>
-
-  <div>
-    <label for="calendar-category">Kategoria wydarzenia:</label>
-
-    <select id="calendar-category">
+  <header class="page-heading">
+    <h1>Kalendarz wydarzeń</h1>
+    <p>Przeglądaj zaplanowane spotkania według daty.</p>
+  </header>
+  <div class="surface surface-body mb-3">
+    <label class="form-label" for="calendar-category">Kategoria wydarzenia</label>
+    <select class="form-select" id="calendar-category">
       <option value="">Wszystkie</option>
       <option value="RE">Regularne</option>
       <option value="SP">Specjalne</option>
     </select>
   </div>
-
-  <div id="calendar" data-feed-url="{% url 'events:calendar-feed' %}"></div>
+  <div class="calendar-frame">
+    <div id="calendar" data-feed-url="{% url 'events:calendar-feed' %}"></div>
+  </div>
 {% endblock %}
 
 {% block extra_js %}
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/all/global.js"></script>
-
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/global.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/locales/pl/global.js"></script>
-
   <script src="{% static 'events/js/calendar.js' %}"></script>
 {% endblock %}

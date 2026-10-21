@@ -1,13 +1,17 @@
 {% extends 'base.html' %}
 
+{% block title %}Edytuj wydarzenie{% endblock %}
+
 {% block content %}
-  <h2>Edytuj wydarzenie</h2>
-
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Zapisz zmiany</button>
-  </form>
-
-  <a href="{% url 'events:detail' object.slug %}">&lt; Powrót</a>
+  <section class="surface surface-body form-panel">
+    <header class="page-heading"><h1>Edytuj wydarzenie</h1></header>
+    <form method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="form-actions">
+        <button class="btn btn-accent" type="submit">Zapisz zmiany</button>
+        <a class="btn btn-outline-light" href="{% url 'events:detail' object.slug %}">Wróć</a>
+      </div>
+    </form>
+  </section>
 {% endblock %}

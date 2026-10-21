@@ -3,18 +3,36 @@
 {% block title %}Strona główna{% endblock %}
 
 {% block content %}
-<h1>SpawnPoint</h1>
-<p>Aplikacja internetowa od gracza dla graczy.</p>
-<p><a href="{% url 'games:list' %}">Zobacz gry</a></p>
-<p><a href="{% url 'accounts:list' %}">Zobacz innych użytkowników</a></p>
-<p><a href="{% url 'events:coorganizer-dashboard' %}">Dashboarda Współogranizatora</a></p>
+  <header class="page-heading">
+    <h1>SpawnPoint</h1>
+    <p>Miejsce na gry, spotkania i ludzi, z którymi chcesz w nie grać.</p>
+  </header>
 
-<h2>Gry</h2>
-<p>Lista gier, gatunki, platformy oraz podstawowe informacje o tytułach.</p>
+  <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Skróty">
+    <a class="btn btn-accent" href="{% url 'games:list' %}">Przeglądaj gry</a>
+    <a class="btn btn-outline-light" href="{% url 'events:list' %}">Zobacz wydarzenia</a>
+    <a class="btn btn-outline-light" href="{% url 'accounts:list' %}">Znajdź graczy</a>
+    <a class="btn btn-outline-light" href="{% url 'events:coorganizer-dashboard' %}">Panel współorganizatora</a>
+  </nav>
 
-<h2>Wydarzenia</h2>
-<p>Miejsce pod kalendarz wydarzeń, zapisy oraz limity uczestników.</p>
-
-<h2>Społeczność</h2>
-<p>Profile użytkowników, osiągnięcia, komentarze i aktywność graczy.</p>
+  <div class="row g-3">
+    <section class="col-md-4">
+      <div class="surface surface-body h-100">
+        <h2 class="section-title">Gry</h2>
+        <p class="quiet mb-0">Przeglądaj katalog, gatunki, platformy, oceny i dodatki do gier.</p>
+      </div>
+    </section>
+    <section class="col-md-4">
+      <div class="surface surface-body h-100">
+        <h2 class="section-title">Wydarzenia</h2>
+        <p class="quiet mb-0">Sprawdź terminy, powiązane gry i dostępne miejsca.</p>
+      </div>
+    </section>
+    <section class="col-md-4">
+      <div class="surface surface-body h-100">
+        <h2 class="section-title">Społeczność</h2>
+        <p class="quiet mb-0">Poznaj profile graczy, dodawaj znajomych i organizuj spotkania.</p>
+      </div>
+    </section>
+  </div>
 {% endblock %}

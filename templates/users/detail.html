@@ -1,98 +1,72 @@
 {% extends 'base.html' %}
 
-{% block title %}
-    {% if is_owner %}Moje konto{% else %}Profil użytkownika{% endif %}
-{% endblock %}
+{% block title %}{% if is_owner %}Moje konto{% else %}Profil gracza{% endif %}{% endblock %}
 
 {% block content %}
-{% if profile_user.avatar %}
-    <img width="100" height="100" src="{{ profile_user.avatar.url }}" alt="Avatar użytkownika {{ profile_user.get_display_name }}">
-{% else %}
-    <p>{{ profile_user.get_display_name|first|upper }}</p>
-{% endif %}
-<h1>{{ profile_user.get_display_name }}</h1>
+  <article class="surface surface-body">
+    <header class="d-flex flex-wrap align-items-center gap-3 mb-4">
+      {% if profile_user.avatar %}
+        <img class="avatar avatar-lg" src="{{ profile_user.avatar.url }}" alt="Avatar {{ profile_user.get_display_name }}" />
+      {% else %}
+        <span class="avatar-placeholder avatar-placeholder-lg">{{ profile_user.get_display_name|first|upper }}</span>
+      {% endif %}
+      <div class="flex-grow-1">
+        <h1 class="h2 mb-1">{{ profile_user.get_display_name }}</h1>
+        {% if is_owner %}<p class="quiet mb-0">Moje konto</p>{% elif not can_view_full_profile %}<p class="quiet mb-0">Profil ograniczony</p>{% endif %}
+      </div>
+      {% if is_owner %}<a class="btn btn-outline-light" href="{% url 'accounts:edit' %}">Edytuj profil</a>{% endif %}
+    </header>
 
-{% if is_owner %}
-    <p>Moje konto</p>
-{% elif not can_view_full_profile %}
-    <p>Profil ograniczony</p>
-{% endif %}
-
-{% if is_owner %}
-    <p><a href="{% url 'accounts:edit' %}">Edytuj profil</a></p>
-{% endif %}
-{% if user.is_authenticated and not is_owner %}
-
-    {% if friend_request is None or friend_request.status == "CA"%}
-        <form method="post" action="{% url 'accounts:send_friend_request' profile_user.username %}">
-            {% csrf_token %}
-            <button type="submit">Dodaj do znajomych</button>
-        </form>
-
-    {% elif friend_request.status == "PN" %}
-        {% if friend_request.sender == user %}
-            <p>Zaproszenie wysłane</p>
-        {% else %}
-            <p>Otrzymano zaproszenie do znajomych</p>
+    {% if user.is_authenticated and not is_owner %}
+      <div class="mb-4">
+        {% if friend_request is None or friend_request.status == "CA" %}
+          <form class="inline-form" method="post" action="{% url 'accounts:send_friend_request' profile_user.username %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Dodaj do znajomych</button></form>
+        {% elif friend_request.status == "PN" %}
+          {% if friend_request.sender == user %}<p class="quiet">Zaproszenie wysłane</p>{% else %}<p class="quiet">Otrzymano zaproszenie do znajomych</p>{% endif %}
+        {% elif friend_request.status == "AC" %}
+          <p class="quiet">Jesteście znajomymi</p>
+        {% elif friend_request.status == "DC" %}
+          <form class="inline-form" method="post" action="{% url 'accounts:send_friend_request' profile_user.username %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Wyślij zaproszenie ponownie</button></form>
         {% endif %}
-
-    {% elif friend_request.status == "AC" %}
-        <p>Jesteście znajomymi</p>
-
-    {% elif friend_request.status == "DC" %}
-        <form method="post" action="{% url 'accounts:send_friend_request' profile_user.username %}">
-            {% csrf_token %}
-            <button type="submit">Wyślij zaproszenie ponownie</button>
-        </form>
+      </div>
     {% endif %}
 
-{% endif %}
-
-{% if can_view_full_profile %}
-    <h2>Informacje o użytkowniku</h2>
-    <p>Imię: {{ profile_user.first_name|default:"Nie podano" }}</p>
-    <p>Nazwisko: {{ profile_user.last_name|default:"Nie podano" }}</p>
-    <h3>O mnie</h3>
-    {% if profile_user.bio %}
-        <p>{{ profile_user.bio|linebreaksbr }}</p>
+    {% if can_view_full_profile %}
+      <section class="section-block">
+        <h2 class="section-title">O graczu</h2>
+        <dl class="row mb-0">
+          <dt class="col-sm-3 quiet">Imię</dt><dd class="col-sm-9">{{ profile_user.first_name|default:"Nie podano" }}</dd>
+          <dt class="col-sm-3 quiet">Nazwisko</dt><dd class="col-sm-9">{{ profile_user.last_name|default:"Nie podano" }}</dd>
+        </dl>
+        <h3 class="h6 mt-3">O mnie</h3>
+        {% if profile_user.bio %}<p>{{ profile_user.bio|linebreaksbr }}</p>{% else %}<p class="quiet">Gracz nie dodał jeszcze opisu.</p>{% endif %}
+        <p class="quiet mb-0">Dołączył: {{ profile_user.date_joined|date:"d.m.Y" }}</p>
+      </section>
     {% else %}
-        <p>Użytkownik nie dodał jeszcze opisu.</p>
-    {% endif %}
-    <p>Data dołączenia: {{ profile_user.date_joined|date:"d.m.Y" }}</p>
-{% else %}
-    {% if profile_user.profile_visibility == 'FR' %}
-        <h2>Profil tylko dla znajomych</h2>
-        <p>Informacje o tym użytkowniku są dostępne wyłącznie dla jego znajomych.</p>
-    {% else %}
-        <h2>Konto prywatne</h2>
-        <p>Ten użytkownik ograniczył widoczność swojego profilu.</p>
-    {% endif %}
-{% endif %}
-
-{% if is_owner %}
-    <h2>Informacje o koncie</h2>
-    <p>Adres e-mail: {{ profile_user.email|default:"Nie podano" }}</p>
-    <p>
-        Ostatnie logowanie:
-        {% if profile_user.last_login %}
-            {{ profile_user.last_login|date:"d.m.Y H:i" }}
+      <section class="section-block">
+        {% if profile_user.profile_visibility == 'FR' %}
+          <h2 class="section-title">Profil tylko dla znajomych</h2>
+          <p class="quiet mb-0">Informacje są dostępne wyłącznie dla znajomych tego gracza.</p>
         {% else %}
-            Brak danych
+          <h2 class="section-title">Konto prywatne</h2>
+          <p class="quiet mb-0">Ten gracz ograniczył widoczność swojego profilu.</p>
         {% endif %}
-    </p>
-    <p>Widoczność profilu: {{ profile_user.get_profile_visibility_display }}</p>
-    <p>
-        Status konta:
-        {% if profile_user.is_active %}
-            Aktywne
-        {% else %}
-            Nieaktywne
-        {% endif %}
-        {% if profile_user.is_staff %}
-            Staff
-        {% endif %}
-    </p>
-{% endif %}
+      </section>
+    {% endif %}
 
-<p><a href="{% url 'home' %}">Powrót na stronę główną</a></p>
+    {% if is_owner %}
+      <section class="section-block">
+        <h2 class="section-title">Informacje o koncie</h2>
+        <dl class="row mb-0">
+          <dt class="col-sm-3 quiet">Adres e-mail</dt><dd class="col-sm-9">{{ profile_user.email|default:"Nie podano" }}</dd>
+          <dt class="col-sm-3 quiet">Ostatnie logowanie</dt>
+          <dd class="col-sm-9">{% if profile_user.last_login %}{{ profile_user.last_login|date:"d.m.Y H:i" }}{% else %}Brak danych{% endif %}</dd>
+          <dt class="col-sm-3 quiet">Widoczność profilu</dt><dd class="col-sm-9">{{ profile_user.get_profile_visibility_display }}</dd>
+          <dt class="col-sm-3 quiet">Status konta</dt>
+          <dd class="col-sm-9">{% if profile_user.is_active %}Aktywne{% else %}Nieaktywne{% endif %}{% if profile_user.is_staff %} · Staff{% endif %}</dd>
+        </dl>
+      </section>
+    {% endif %}
+  </article>
+  <a class="d-inline-block mt-3" href="{% url 'home' %}">Wróć na stronę główną</a>
 {% endblock %}

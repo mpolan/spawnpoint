@@ -1,70 +1,39 @@
-
 {% with occurrence=registration.occurrence event=registration.occurrence.event %}
-<article>
-    <h3>
-        <a href="{% url 'events:detail' event.slug %}">
-            {{ event.title }}
-        </a>
-    </h3>
+  <article class="surface surface-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+      <h3 class="h5"><a href="{% url 'events:detail' event.slug %}">{{ event.title }}</a></h3>
+      <span class="meta-tag">{{ event.get_category_display }}</span>
+    </div>
+    <p class="quiet">Organizator: <a href="{% url 'accounts:detail' event.organizer.username %}">{{ event.organizer.get_display_name }}</a></p>
+    <p class="registration-date"><time datetime="{{ occurrence.starts_at|date:'c' }}">{{ occurrence.starts_at|date:"d.m.Y H:i" }}</time></p>
+    <div class="row g-2 small">
+      <p class="col-sm-6 mb-1"><span class="quiet">Początek:</span> {{ occurrence.starts_at|date:"d.m.Y H:i" }}</p>
+      <p class="col-sm-6 mb-1"><span class="quiet">Koniec:</span> {{ occurrence.ends_at|date:"d.m.Y H:i" }}</p>
+      <p class="col-sm-6 mb-1"><span class="quiet">Tryb:</span> {{ occurrence.get_mode_display }}</p>
+      {% if occurrence.location %}<p class="col-sm-6 mb-1"><span class="quiet">Lokalizacja:</span> {{ occurrence.location }}</p>{% endif %}
+      <p class="col-sm-6 mb-1"><span class="quiet">Cena:</span> {{ occurrence.price|floatformat:2 }} PLN</p>
+    </div>
 
-    <p>Kategoria: {{ event.get_category_display }}</p>
-
-    <p>
-        Organizator:
-        <a href="{% url 'accounts:detail' event.organizer.username %}">
-            {{ event.organizer.get_display_name }}
-        </a>
-    </p>
-
-    <p>
-        Początek:
-        {{ occurrence.starts_at|date:"d.m.Y H:i" }}
-    </p>
-
-    <p>
-        Koniec:
-        {{ occurrence.ends_at|date:"d.m.Y H:i" }}
-    </p>
-
-    <p>Tryb: {{ occurrence.get_mode_display }}</p>
-
-    {% if occurrence.location %}
-        <p>Lokalizacja: {{ occurrence.location }}</p>
-    {% endif %}
-
-    <p>Cena: {{ occurrence.price|floatformat:2 }} PLN</p>
-
-    <h4>Status zapisu</h4>
-
-    {% if registration.status == 'CA' %}
-        <p>Wypisano się z wydarzenia.</p>
-
-    {% elif occurrence.status == 'CA' %}
-        <p>Termin został anulowany przez organizatora.</p>
-
-    {% elif occurrence.ends_at <= now %}
-        <p>Wydarzenie zakończone.</p>
-
-    {% elif occurrence.starts_at <= now %}
-        <p>Wydarzenie trwa.</p>
-
-    {% else %}
-        <p>Jesteś zapisany — wydarzenie nadchodzące.</p>
-    {% endif %}
+    <div class="mt-3">
+      <h4 class="small quiet">Status zapisu</h4>
+      {% if registration.status == 'CA' %}
+        <p class="status-label">Wypisano się z wydarzenia.</p>
+      {% elif occurrence.status == 'CA' %}
+        <p class="status-label status-danger">Termin został anulowany przez organizatora.</p>
+      {% elif occurrence.ends_at <= now %}
+        <p class="status-label">Wydarzenie zakończone.</p>
+      {% elif occurrence.starts_at <= now %}
+        <p class="status-label status-success">Wydarzenie trwa.</p>
+      {% else %}
+        <p class="status-label status-success">Jesteś zapisany — wydarzenie nadchodzące.</p>
+      {% endif %}
+    </div>
 
     {% if registration.status == 'RE' and occurrence.status == 'SC' and occurrence.starts_at > now %}
-        <form method="post" action="{% url 'events:unregister' occurrence.pk %}">
-            {% csrf_token %}
-            <button type="submit">Wypisz się</button>
-        </form>
+      <form class="inline-form" method="post" action="{% url 'events:unregister' occurrence.pk %}">
+        {% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Wypisz się</button>
+      </form>
     {% endif %}
-
-    <p>
-        <a href="{% url 'events:detail' event.slug %}">
-            Zobacz szczegóły wydarzenia
-        </a>
-    </p>
-
-    <hr>
-</article>
+    <a class="d-inline-block mt-3" href="{% url 'events:detail' event.slug %}">Szczegóły wydarzenia</a>
+  </article>
 {% endwith %}

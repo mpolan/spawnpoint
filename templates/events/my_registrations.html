@@ -1,48 +1,45 @@
-
 {% extends 'base.html' %}
 
 {% block title %}Moje zapisy{% endblock %}
 
 {% block content %}
-<h1>Moje zapisy</h1>
+  <header class="page-heading">
+    <h1>Moje zapisy</h1>
+    <p>Terminy, na które jesteś zapisany, oraz historia spotkań.</p>
+  </header>
 
-<section>
-    <h2>Nadchodzące i trwające</h2>
-
-    {% for registration in upcoming_registrations %}
+  <section class="section-block">
+    <h2 class="section-title">Nadchodzące i trwające</h2>
+    <div class="d-grid gap-3">
+      {% for registration in upcoming_registrations %}
         {% include "events/includes/registration_card.html" %}
-    {% empty %}
-        <p>Nie masz żadnych nadchodzących wydarzeń.</p>
-    {% endfor %}
-</section>
+      {% empty %}
+        <p class="surface surface-body quiet">Nie masz nadchodzących wydarzeń.</p>
+      {% endfor %}
+    </div>
+  </section>
 
-<hr>
-
-<section>
-    <h2>Historia wydarzeń</h2>
-
-    {% for registration in history_registrations %}
+  <section class="section-block">
+    <h2 class="section-title">Historia wydarzeń</h2>
+    <div class="d-grid gap-3">
+      {% for registration in history_registrations %}
         {% include "events/includes/registration_card.html" %}
-    {% empty %}
-        <p>Nie masz jeszcze historii wydarzeń.</p>
-    {% endfor %}
-</section>
+      {% empty %}
+        <p class="surface surface-body quiet">Historia wydarzeń jest pusta.</p>
+      {% endfor %}
+    </div>
+  </section>
 
-<hr>
-
-<section>
-    <h2>Anulowane i wypisane</h2>
-
-    {% for registration in cancelled_registrations %}
+  <section class="section-block">
+    <h2 class="section-title">Anulowane i wypisane</h2>
+    <div class="d-grid gap-3">
+      {% for registration in cancelled_registrations %}
         {% include "events/includes/registration_card.html" %}
-    {% empty %}
-        <p>Brak anulowanych terminów i zapisów.</p>
-    {% endfor %}
-</section>
+      {% empty %}
+        <p class="surface surface-body quiet">Brak anulowanych terminów i zapisów.</p>
+      {% endfor %}
+    </div>
+  </section>
 
-<p>
-    <a href="{% url 'events:list' %}">
-        Przeglądaj wydarzenia
-    </a>
-</p>
+  <a class="btn btn-outline-light mt-4" href="{% url 'events:list' %}">Przeglądaj wydarzenia</a>
 {% endblock %}

@@ -4,7 +4,8 @@ from django.utils import timezone
 from django.urls import reverse_lazy
 from django.shortcuts import get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View, CreateView
-from django.db.models import Q, F, Min, Prefetch
+from django.db.models import Q, F, Min, Prefetch, Count, Case, When, Value, IntegerField
+from django.db.models.functions import Greatest
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
 from django.db import transaction
@@ -35,6 +36,7 @@ class EventListView(ListView):
     model = Event
     template_name='events/list.html'
     context_object_name='events'
+    paginate_by=15
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related("organizer")
@@ -57,7 +59,27 @@ class EventListView(ListView):
         else:
             queryset = queryset.filter(public_events)
 
-        return queryset.annotate(
+        upcoming_occurrences = EventOccurrence.objects.filter(
+            status=EventOccurrence.StatusType.SCHEDULED,
+            starts_at__gte=timezone.now(),
+        ).annotate(
+            ui_available_slots=Case(
+                When(capacity__isnull=True, then=Value(None)),
+                default=Greatest(
+                    F("capacity") - Count(
+                        "registrations",
+                        filter=Q(registrations__status=EventRegistration.StatusType.REGISTERED),
+                    ),
+                    Value(0),
+                ),
+                output_field=IntegerField(),
+            ),
+        ).order_by("starts_at", "pk")[:1]
+
+        return queryset.prefetch_related(
+            "games",
+            Prefetch("occurrences", queryset=upcoming_occurrences, to_attr="upcoming_occurrences"),
+        ).annotate(
             nearest_start=Min(
                 "occurrences__starts_at",
                 filter=Q(

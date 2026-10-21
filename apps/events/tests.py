@@ -1,11 +1,18 @@
+import json
 from datetime import timedelta
+from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.messages import ERROR, SUCCESS, get_messages
-from django.test import SimpleTestCase, TestCase
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.games.models import Game
+from .management.commands.seed_events import EVENTS_DATA, TOP_50_PATH
 from .models import Event, EventCoOrganizer, EventOccurrence, EventRegistration
 from .permissions import (
     can_manage_coorganizers, can_cancel_coorganizer_invitation,
@@ -15,6 +22,80 @@ from .services import (
     EventCoOrganizerError, send_event_coorganizer_request,
     set_event_coorganizer_role, cancel_event_coorganizer_request,
 )
+
+
+@override_settings(DEBUG=True)
+class SeedEventsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        with TOP_50_PATH.open(encoding="utf-8") as source:
+            cls.top_games = json.load(source)
+        # Deliberately use local slugs unlike the names/slugs supplied by IGDB.
+        Game.objects.bulk_create([
+            Game(title=data["name"], slug=f"local-{data['id']}", igdb_id=data["id"])
+            for data in cls.top_games
+        ])
+        for username in ("anna", "michal", "kuba", "ola", "adam"):
+            User.objects.create_user(username=username)
+
+    def seed(self):
+        call_command("seed_events", stdout=StringIO())
+
+    def test_uses_existing_igdb_games_without_modifying_them(self):
+        games_before = list(Game.objects.order_by("pk").values())
+        self.seed()
+        self.assertEqual(Event.objects.count(), len(EVENTS_DATA))
+        for data in EVENTS_DATA:
+            event = Event.objects.get(title=data["title"])
+            self.assertSetEqual(
+                set(event.games.values_list("igdb_id", flat=True)), set(data["games"]),
+            )
+        self.assertEqual(list(Game.objects.order_by("pk").values()), games_before)
+
+    def test_rerun_preserves_occurrences_and_registrations(self):
+        self.seed()
+        events_before = set(Event.objects.values_list("pk", flat=True))
+        occurrences_before = list(EventOccurrence.objects.order_by("pk").values())
+        registrations_before = list(EventRegistration.objects.order_by("pk").values())
+        self.assertTrue(occurrences_before)
+        self.assertTrue(registrations_before)
+        self.seed()
+        self.assertSetEqual(set(Event.objects.values_list("pk", flat=True)), events_before)
+        self.assertEqual(list(EventOccurrence.objects.order_by("pk").values()), occurrences_before)
+        self.assertEqual(list(EventRegistration.objects.order_by("pk").values()), registrations_before)
+
+    def test_missing_game_reports_sync_command_before_creating_events(self):
+        # A manual game with the expected slug must not substitute for IGDB data.
+        Game.objects.filter(igdb_id=1020).update(igdb_id=None, slug="grand-theft-auto-v")
+        with self.assertRaisesMessage(CommandError, "sync_top_50_games") as error:
+            self.seed()
+        self.assertIn("Grand Theft Auto V (IGDB ID: 1020)", str(error.exception))
+        self.assertFalse(Event.objects.exists())
+
+    def test_games_must_be_in_current_top_50_file(self):
+        data = [game for game in self.top_games if game["id"] != 1020]
+        with patch("apps.events.management.commands.seed_events.json.load", return_value=data):
+            with self.assertRaisesMessage(CommandError, "nie występują w top_50.json"):
+                self.seed()
+        self.assertFalse(Event.objects.exists())
+
+    def test_unreadable_top_50_file_reports_command_error(self):
+        with patch("apps.events.management.commands.seed_events.TOP_50_PATH") as path:
+            path.open.side_effect = OSError("Missing file")
+            with self.assertRaisesMessage(CommandError, "Nie można wczytać listy gier"):
+                self.seed()
+        self.assertFalse(Event.objects.exists())
+
+    def test_account_seed_can_assign_coorganizers_to_updated_events(self):
+        self.seed()
+        call_command("seed_accounts", stdout=StringIO())
+        self.assertEqual(EventCoOrganizer.objects.count(), 25)
+
+    @override_settings(DEBUG=False)
+    def test_requires_debug(self):
+        with self.assertRaisesMessage(CommandError, "DEBUG=True"):
+            self.seed()
+        self.assertFalse(Event.objects.exists())
 
 
 class CoOrganizerTests(TestCase):

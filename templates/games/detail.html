@@ -1,101 +1,140 @@
 {% extends 'base.html' %}
 
-{% block title %}
-  {{ game.title }}
-{% endblock %}
+{% block title %}{{ game.title }}{% endblock %}
 
 {% block content %}
-  <article>
-    <h1>{{ game.title }}</h1>
-    {% if user.is_authenticated %}
-      {% if user_follow %}
-        <form method="post" action="{% url 'games:unfollow' user_follow.pk %}">
-          {% csrf_token %}
-          <button type="submit">Odobserwuj</button>
-        </form>
-      {% else %}
-        <form method="post" action="{% url 'games:follow' game.slug %}">
-          {% csrf_token %}
-          <button type="submit">Obserwuj</button>
-        </form>
-      {% endif %}
-    {% endif %}
-    {% if game.cover_image %}
-      <img src="{{ game.cover_image.url }}" alt="{{ game.title }}" />
+  <article class="game-detail">
+    <header class="surface surface-body detail-hero">
+      <div>
+        {% if game.cover_image %}
+          <img class="game-cover game-cover-large" src="{{ game.cover_image.url }}" alt="Okładka: {{ game.title }}" />
+        {% elif game.igdb_cover_id %}
+          <img class="game-cover game-cover-large" src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ game.igdb_cover_id }}.jpg" alt="Okładka: {{ game.title }}" />
+        {% endif %}
+      </div>
+      <div>
+        <h1>{{ game.title }}</h1>
+        <div class="event-meta">
+          {% if game.release_date %}<span>Premiera: {{ game.release_date|date:"d.m.Y" }}</span>{% endif %}
+          {% if game.developer %}<span>Studio: {{ game.developer }}</span>{% endif %}
+          {% if game.publisher %}<span>Wydawca: {{ game.publisher }}</span>{% endif %}
+        </div>
+        {% if game.description %}
+          <div class="game-description mt-3">
+            <div id="game-description" class="description-text">{{ game.description|linebreaksbr }}</div>
+            {% if game.description|wordcount > 70 %}<button class="description-toggle" type="button" aria-expanded="false" aria-controls="game-description" hidden>Pokaż więcej</button>{% endif %}
+          </div>
+        {% endif %}
+        <div class="detail-actions">
+          {% if user.is_authenticated %}
+            {% if user_follow %}
+              <form class="inline-form" method="post" action="{% url 'games:unfollow' user_follow.pk %}">{% csrf_token %}<button class="btn btn-outline-light" type="submit">Odobserwuj</button></form>
+            {% else %}
+              <form class="inline-form" method="post" action="{% url 'games:follow' game.slug %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Obserwuj grę</button></form>
+            {% endif %}
+          {% endif %}
+          {% if game.steam_app_id %}<a class="btn btn-outline-light" href="https://store.steampowered.com/app/{{ game.steam_app_id }}/" target="_blank" rel="noopener noreferrer">Zobacz na Steam</a>{% endif %}
+        </div>
+      </div>
+    </header>
+
+    <nav class="detail-sections" aria-label="Sekcje gry">
+      {% if game.expansions.all %}<a href="#game-expansions">Rozszerzenia</a>{% endif %}
+      {% if game.dlcs.all %}<a href="#game-dlcs">DLC</a>{% endif %}
+      <a href="#game-ratings">Oceny</a><a href="#game-reviews">Recenzje</a>
+    </nav>
+    <div class="row g-3 section-block">
+      <section class="col-md-6">
+        <div class="surface surface-body h-100">
+          <h2 class="section-title">Platformy</h2>
+          <ul class="tag-list">
+            {% for platform in game.platforms.all %}<li>{{ platform.name }}</li>{% empty %}<li>Brak danych</li>{% endfor %}
+          </ul>
+        </div>
+      </section>
+      <section class="col-md-6">
+        <div class="surface surface-body h-100">
+          <h2 class="section-title">Gatunki</h2>
+          <ul class="tag-list">
+            {% for genre in game.genres.all %}<li>{{ genre.name }}</li>{% empty %}<li>Brak danych</li>{% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    {% if game.expansions.all %}
+      <section class="section-block">
+        <h2 class="section-title" id="game-expansions">Rozszerzenia</h2>
+        <ul class="addon-list" tabindex="0" aria-label="Rozszerzenia gry {{ game.title }}">
+          {% for addon in game.expansions.all %}
+            <li class="addon-entry">
+              {% if addon.igdb_cover_id %}<img class="addon-cover" width="48" height="72" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_small/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />{% endif %}
+              <div class="addon-summary"><h3><a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a></h3>{% if addon.description %}<p class="quiet mb-0">{{ addon.description|truncatewords:20 }}</p>{% endif %}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
     {% endif %}
 
-    {% if game.description %}
-      <h2>Opis gry</h2>
-      <p>{{ game.description|linebreaksbr }}</p>
+    {% if game.dlcs.all %}
+      <section class="section-block">
+        <h2 class="section-title" id="game-dlcs">DLC</h2>
+        <ul class="addon-list" tabindex="0" aria-label="DLC gry {{ game.title }}">
+          {% for addon in game.dlcs.all %}
+            <li class="addon-entry">
+              {% if addon.igdb_cover_id %}<img class="addon-cover" width="48" height="72" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_small/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />{% endif %}
+              <div class="addon-summary"><h3><a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a></h3>{% if addon.description %}<p class="quiet mb-0">{{ addon.description|truncatewords:20 }}</p>{% endif %}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
     {% endif %}
 
-    {% if game.release_date %}
-      <p>Release date: {{ game.release_date }}</p>
-    {% endif %}
+    <section class="section-block">
+      <h2 class="section-title" id="game-ratings">Oceny</h2>
+      <div class="surface surface-body">
+        {% if game.igdb_aggregated_rating is not None %}<p>Ocena krytyków IGDB: <strong>{{ game.igdb_aggregated_rating }}/100</strong> ({{ game.igdb_aggregated_rating_count }} ocen)</p>{% endif %}
+        {% if game.igdb_rating is not None %}<p>Ocena graczy IGDB: <strong>{{ game.igdb_rating }}/100</strong> ({{ game.igdb_rating_count }} ocen)</p>{% endif %}
+        {% if avg_rating is not None %}<p class="mb-0">Średnia ocen społeczności: <strong>{{ avg_rating }}/5</strong></p>{% else %}<p class="mb-0 quiet">Gra nie ma jeszcze ocen społeczności.</p>{% endif %}
+      </div>
+    </section>
 
-    {% if game.developer %}
-      <p>Developer: {{ game.developer }}</p>
-    {% endif %}
-
-    {% if game.publisher %}
-      <p>Publisher: {{ game.publisher }}</p>
-    {% endif %}
-
-    <h2>Platforms</h2>
-    <ul>
-      {% for platform in game.platforms.all %}
-        <li>{{ platform.name }}</li>
-      {% empty %}
-        <li>No platforms available.</li>
-      {% endfor %}
-    </ul>
-
-    <h2>Genres</h2>
-    <ul>
-      {% for genre in game.genres.all %}
-        <li>{{ genre.name }}</li>
-      {% empty %}
-        <li>No genres available.</li>
-      {% endfor %}
-    </ul>
-    <hr />
-    <h2>Ratings</h2>
-    {% if avg_rating is not None %}
-      <p>Średnia ocen: {{ avg_rating }}/5</p>
-    {% else %}
-      <p>Gra nie posiada jeszcze ocen.</p>
-    {% endif %}
     {% if user_wrote_review %}
-      <hr />
-      <hr />
-      <h3>Twoja recenzja</h3>
-      <p>Ocena: {{ user_review.rating }}/5</p>
-      <p>{{ user_review.body }}</p>
+      <section class="section-block">
+        <h2 class="section-title">Twoja recenzja</h2>
+        <article class="surface surface-body">
+          <p><strong>{{ user_review.rating }}/5</strong></p>
+          <p>{{ user_review.body|linebreaksbr }}</p>
+          <div class="d-flex flex-wrap gap-3">
+            <a href="{% url 'games:update-review' user_review.pk %}">Edytuj recenzję</a>
+            <a href="{% url 'games:delete-review' user_review.pk %}">Usuń recenzję</a>
+          </div>
+        </article>
+      </section>
+    {% endif %}
 
-      <a href="{% url 'games:update-review' user_review.pk %}">Edytuj recenzję</a>
-      <a href="{% url 'games:delete-review' user_review.pk %}">Usuń recenzję</a>
-      <hr />
-    {% endif %}
-    <hr />
-    {% for review in reviews %}
-      {% if not user_review == review %}
-        <p>{{ review.user.username }}</p>
-        <p>Ocena: {{ review.rating }}/5</p>
-        <p>{{ review.body }}</p>
-        <hr />
+    <section class="section-block">
+      <h2 class="section-title" id="game-reviews">Recenzje</h2>
+      {% for review in reviews %}
+        {% if not user_review == review %}
+          <article class="review-entry">
+            <h3>{{ review.user.get_display_name|default:review.user.username }}</h3>
+            <p class="quiet">{{ review.rating }}/5</p>
+            <p class="mb-0">{{ review.body|linebreaksbr }}</p>
+          </article>
+        {% endif %}
+      {% empty %}
+        <p class="quiet">Brak recenzji tej gry.</p>
+      {% endfor %}
+      {% if user.is_authenticated and not user_wrote_review %}
+        <form class="surface surface-body mt-3" action="{% url 'games:review' game.slug %}" method="post">
+          {% csrf_token %}
+          {% include "includes/form_fields.html" %}
+          <button class="btn btn-accent" type="submit">Dodaj recenzję</button>
+        </form>
       {% endif %}
-    {% empty %}
-      <p>Brak recenzji tej gry.</p>
-    {% endfor %}
-    {% if user.is_authenticated and not user_wrote_review %}
-      <form action="{% url 'games:review' game.slug %}" method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Ok</button>
-      </form>
-    {% endif %}
-    <p>
-      <a href="{% url 'games:list' %}">Back to games</a>
-    </p>
+    </section>
+
+    <p class="mt-4"><a href="{% url 'games:list' %}">Wróć do katalogu gier</a></p>
   </article>
 {% endblock %}

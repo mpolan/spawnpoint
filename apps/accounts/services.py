@@ -1,11 +1,16 @@
 
 from django.db.models import Q
+from django.urls import reverse
+from django.db import transaction
 
 from .models import User, FriendRequest
+from apps.notifications.services import create_notification
+from apps.notifications.models import Notification
 
 class FriendRequestError(Exception):
     pass
 
+@transaction.atomic
 def send_friend_request(sender: User, receiver_username: str) -> FriendRequest:
     try:
         receiver = User.objects.get(username=receiver_username)
@@ -35,6 +40,13 @@ def send_friend_request(sender: User, receiver_username: str) -> FriendRequest:
                 existing_request.save(update_fields=[
                     "status", "sender", "receiver", "updated_at"
                 ])
+                create_notification(
+                    recipient=receiver, 
+                    actor=sender,
+                    notification_type=Notification.NotificationType.FRIEND_REQUEST,
+                    message=f"Masz nowe zaproszenie do znajomych od użytkownika {sender.get_display_name()}.",
+                    url=reverse("accounts:friends_dashboard"),
+                )
                 return existing_request
             case FriendRequest.InvitationStatus.CANCELLED:
                 existing_request.status = FriendRequest.InvitationStatus.PENDING
@@ -44,6 +56,13 @@ def send_friend_request(sender: User, receiver_username: str) -> FriendRequest:
                 existing_request.save(update_fields=[
                     "status", "sender", "receiver", "updated_at"
                 ])
+                create_notification(
+                    recipient=receiver, 
+                    actor=sender,
+                    notification_type=Notification.NotificationType.FRIEND_REQUEST,
+                    message=f"Masz nowe zaproszenie do znajomych od użytkownika {sender.get_display_name()}.",
+                    url=reverse("accounts:friends_dashboard"),
+                )
                 return existing_request
         
     except FriendRequest.DoesNotExist:
@@ -52,7 +71,13 @@ def send_friend_request(sender: User, receiver_username: str) -> FriendRequest:
             receiver=receiver,
         )
         friend_request.save()
-        
+        create_notification(
+            recipient=receiver, 
+            actor=sender,
+            notification_type=Notification.NotificationType.FRIEND_REQUEST,
+            message=f"Masz nowe zaproszenie do znajomych od użytkownika {sender.get_display_name()}.",
+            url=reverse("accounts:friends_dashboard"),
+        )
         return friend_request
 
 def accept_friend_request(receiver: User, inv_id: int) -> FriendRequest:

@@ -57,12 +57,18 @@
     {% empty %}
       <p class="surface surface-body quiet">Brak wydarzeń do wyświetlenia.</p>
     {% endfor %}
-        {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
+    {% if is_paginated %}
+      <nav aria-label="Paginacja">
+    {% if page_obj.has_previous %}
+      <a href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
     {% endif %}
-      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
+
+    <span>Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</span>
+
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+      <a href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
     {% endif %}
+  </nav>
+{% endif %}
   </div>
 {% endblock %}

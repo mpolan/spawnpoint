@@ -27,7 +27,7 @@ class UserListView(ListView):
                 Q(username__icontains=query) |
                 Q(display_name__icontains=query)
             )
-        return queryset
+        return queryset.order_by("username", "pk")
     
 
     def get_context_data(self, **kwargs):

@@ -44,13 +44,19 @@
           </li>
         {% endfor %}
       </ul>
-    {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
-    {% endif %}
-      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
-    {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
-    {% endif %}
+      {% if is_paginated %}
+        <nav aria-label="Paginacja">
+          {% if page_obj.has_previous %}
+            <a href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+          {% endif %}
+
+          <span>Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</span>
+
+          {% if page_obj.has_next %}
+            <a href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+          {% endif %}
+        </nav>
+      {% endif %}
     {% else %}
       <p class="surface surface-body quiet">Nie znaleziono graczy.</p>
     {% endif %}

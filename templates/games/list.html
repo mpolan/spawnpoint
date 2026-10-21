@@ -15,8 +15,7 @@
       <button class="btn btn-accent" type="submit">Pokaż gry</button>
       <button class="btn btn-outline-light filter-toggle" type="button" aria-controls="catalog-fields" aria-expanded="false" hidden>Filtry i sortowanie</button>
     </div>
-    <div class="catalog-fields{% if genre_value or platform_value or sort_value %} is-open{% endif %}" id="catalog-fields">
-      <div>
+    <div class="catalog-fields{% if genre_value or platform_value or type_value != 'games' or sort_value != 'popular' %} is-open{% endif %}" id="catalog-fields">      <div>
         <label class="form-label" for="game-type">Typ gry</label>
         <select class="form-select" id="game-type" name="type">
           <option value="games">Gry (domyślnie)</option>
@@ -52,17 +51,25 @@
     </div>
   </form>
   <div class="results-toolbar">
-    <p class="quiet mb-0">Liczba wyników: <strong>{{ games|length }}</strong></p>
-    {% if q_value or genre_value or platform_value or sort_value %}<a href="{% url 'games:list' %}">Wyczyść filtry</a>{% endif %}
+    <p class="quiet mb-0">Liczba wyników: <strong>{{ page_obj.paginator.count }}</strong></p>
+    {% if q_value or genre_value or platform_value or type_value != 'games' or sort_value != 'popular' %}
+      <a href="{% url 'games:list' %}">Wyczyść filtry</a>
+    {% endif %}
   </div>
 
   {% if games %}
-    {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.prev_page_number }}">&laquo; Poprzednia</a>
-    {% endif %}
-      Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}
-    {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+    {% if is_paginated %}
+      <nav aria-label="Paginacja">
+        {% if page_obj.has_previous %}
+          <a href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+        {% endif %}
+
+        <span>Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</span>
+
+        {% if page_obj.has_next %}
+          <a href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+        {% endif %}
+      </nav>
     {% endif %}
     <div class="game-grid">
       {% for game in page_obj %}

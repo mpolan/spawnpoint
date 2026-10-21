@@ -56,8 +56,8 @@ class Game(models.Model):
     expansions = models.ManyToManyField(
         "self", symmetrical=False, blank=True, related_name="expansion_for_games"
     )
-    developer = models.CharField(max_length=120)
-    publisher = models.CharField(max_length=120)
+    developer = models.CharField(max_length=500)
+    publisher = models.CharField(max_length=500)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -79,14 +79,14 @@ CS = EventCoOrganizer.InvitationStatus
 CR = EventCoOrganizer.RoleType
 
 COMMUNITY = "Spotkanie społeczności SpawnPoint"
-BALDURS = "Baldur's Gate 3 - projekt turnieju"
+WITCHER = "The Witcher 3: Wild Hunt - projekt spotkania"
 
-CYBERPUNK = "Cyberpunk 2077 - wspólne kontrakty"
-INDIE = "Wieczór indie - Hollow Knight i Hades"
-DOOM = "DOOM Eternal - turniej LAN Białystok"
+GTA = "Grand Theft Auto V - wspólne kontrakty"
+INDIE = "Wieczór indie - Hollow Knight i Undertale"
+DOOM = "Doom - turniej LAN Białystok"
 ELDEN_RING = "Elden Ring - weekendowe wyprawy"
-CIVILIZATION = "Civilization VI - liga strategów"
-IT_TAKES_TWO = "Kooperacyjny maraton It Takes Two"
+MINECRAFT = "Minecraft: Java Edition - wspólne budowanie"
+PORTAL = "Kooperacyjny maraton Portal 2"
 STARDEW = "Stardew Valley - archiwalne spotkanie"
 
 # (event_title, sender, receiver, status, role)
@@ -106,35 +106,35 @@ COORGANIZER_REQUESTS = [
     (COMMUNITY, "michal", "adam", CS.DECLINED, CR.DEFAULT),
     (COMMUNITY, "michal", "piotr", CS.CANCELLED, CR.DEFAULT),
 
-    # Baldur's Gate 3 - szkic
-    (BALDURS, "michal", "ania", CS.ACCEPTED, CR.ADMIN),
-    (BALDURS, "michal", "tomek", CS.ACCEPTED, CR.MODERATOR),
-    (BALDURS, "michal", "natalia", CS.ACCEPTED, CR.DEFAULT),
+    # The Witcher 3: Wild Hunt - szkic
+    (WITCHER, "michal", "ania", CS.ACCEPTED, CR.ADMIN),
+    (WITCHER, "michal", "tomek", CS.ACCEPTED, CR.MODERATOR),
+    (WITCHER, "michal", "natalia", CS.ACCEPTED, CR.DEFAULT),
 
-    (BALDURS, "michal", "grzesiek", CS.PENDING, CR.DEFAULT),
-    (BALDURS, "michal", "kubson", CS.PENDING, CR.DEFAULT),
+    (WITCHER, "michal", "grzesiek", CS.PENDING, CR.DEFAULT),
+    (WITCHER, "michal", "kubson", CS.PENDING, CR.DEFAULT),
 
-    (BALDURS, "michal", "bartek", CS.DECLINED, CR.DEFAULT),
-    (BALDURS, "michal", "piotr", CS.CANCELLED, CR.DEFAULT),
+    (WITCHER, "michal", "bartek", CS.DECLINED, CR.DEFAULT),
+    (WITCHER, "michal", "piotr", CS.CANCELLED, CR.DEFAULT),
 
     # ========== MICHAŁ: OTRZYMANE ZAPROSZENIA ==========
 
-    (CYBERPUNK, "anna", "michal", CS.PENDING, CR.DEFAULT),
+    (GTA, "anna", "michal", CS.PENDING, CR.DEFAULT),
     (ELDEN_RING, "ola", "michal", CS.PENDING, CR.DEFAULT),
 
     (INDIE, "kuba", "michal", CS.ACCEPTED, CR.ADMIN),
-    (CIVILIZATION, "kuba", "michal", CS.ACCEPTED, CR.MODERATOR),
+    (MINECRAFT, "kuba", "michal", CS.ACCEPTED, CR.MODERATOR),
     (DOOM, "anna", "michal", CS.ACCEPTED, CR.DEFAULT),
 
-    (IT_TAKES_TWO, "ola", "michal", CS.DECLINED, CR.DEFAULT),
+    (PORTAL, "ola", "michal", CS.DECLINED, CR.DEFAULT),
     (STARDEW, "anna", "michal", CS.CANCELLED, CR.DEFAULT),
 
     # ========== RELACJE INNYCH UŻYTKOWNIKÓW ==========
 
-    (CYBERPUNK, "anna", "kuba", CS.ACCEPTED, CR.MODERATOR),
+    (GTA, "anna", "kuba", CS.ACCEPTED, CR.MODERATOR),
     (INDIE, "kuba", "kasia", CS.ACCEPTED, CR.ADMIN),
     (ELDEN_RING, "ola", "bartek", CS.ACCEPTED, CR.MODERATOR),
-    (IT_TAKES_TWO, "ola", "adam", CS.PENDING, CR.DEFAULT),
+    (PORTAL, "ola", "adam", CS.PENDING, CR.DEFAULT),
 ]
 
 

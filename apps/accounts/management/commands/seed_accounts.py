@@ -28,13 +28,30 @@ DEMO_USERS = {
     "kubson": ("Kuba", "Gry strategiczne i FPS.", PUBLIC),
     "ola": ("Ola", "Elden Ring i gry kooperacyjne.", PUBLIC),
     "adam": ("Adam", "Turnieje i gry multiplayer.", PUBLIC),
-    "tomek": ("Tomek", "Najczęściej gram wieczorami.", PRIVATE),
+    "tomek": ("Tomek", "Najczęściej gram wieczorami.", FRIENDS),
     "TomekMotorek": ("Tomek", "Motoryzacja i symulatory.", PUBLIC),
     "kasia": ("Kasia", "Stardew Valley i cozy games.", PUBLIC),
     "piotr": ("Piotr", "Fan gier strategicznych.", PUBLIC),
     "natalia": ("Natalia", "RPG i gry przygodowe.", FRIENDS),
     "bartek": ("Bartek", "FPS i gry zespołowe.", PUBLIC),
     "grzesiek": ("Grzesiek", "Lubię gry survivalowe.", PUBLIC),
+}
+
+DEMO_NAMES = {
+    "michal": ("Michał", "Kowalski"),
+    "anna": ("Anna", "Nowak"),
+    "ania": ("Anna", "Wiśniewska"),
+    "kuba": ("Jakub", "Wójcik"),
+    "kubson": ("Jakub", "Kowalczyk"),
+    "ola": ("Aleksandra", "Kamińska"),
+    "adam": ("Adam", "Lewandowski"),
+    "tomek": ("Tomasz", "Tomaszewski"),
+    "TomekMotorek": ("Tomasz", "Szymański"),
+    "kasia": ("Katarzyna", "Woźniak"),
+    "piotr": ("Piotr", "Dąbrowski"),
+    "natalia": ("Natalia", "Kozłowska"),
+    "bartek": ("Bartosz", "Jankowski"),
+    "grzesiek": ("Grzegorz", "Mazur"),
 }
 
 S = FriendRequest.InvitationStatus
@@ -160,6 +177,10 @@ def seed_admin():
             "Konto 'admin' już istnieje, ale nie jest superuserem."
         )
 
+    if (admin.first_name, admin.last_name) != ("Adam", "Nowak"):
+        admin.first_name, admin.last_name = "Adam", "Nowak"
+        admin.save(update_fields=["first_name", "last_name"])
+
     return created
 
 
@@ -168,6 +189,7 @@ def seed_users(reset_passwords=False):
     created_count = 0
 
     for username, (display_name, bio, visibility) in DEMO_USERS.items():
+        first_name, last_name = DEMO_NAMES[username]
         user, created = User.objects.get_or_create(
             username=username,
             defaults={
@@ -175,12 +197,20 @@ def seed_users(reset_passwords=False):
                 "bio": bio,
                 "profile_visibility": visibility,
                 "email": f"{username.lower()}@example.test",
+                "first_name": first_name,
+                "last_name": last_name,
             },
         )
 
+        updated_fields = []
+        if (user.first_name, user.last_name) != (first_name, last_name):
+            user.first_name, user.last_name = first_name, last_name
+            updated_fields.extend(["first_name", "last_name"])
         if created or reset_passwords:
             user.set_password(DEMO_PASSWORD)
-            user.save(update_fields=["password"])
+            updated_fields.append("password")
+        if updated_fields:
+            user.save(update_fields=updated_fields)
         if created:
             created_count += 1
 

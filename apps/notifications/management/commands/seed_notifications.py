@@ -98,8 +98,13 @@ class Command(BaseCommand):
                 message, reverse("events:detail", args=[event.slug]), priority=5 if cancelled else 2)
 
         created_count = 0
+        seeded_count = 0
+        michal_notification_ids = []
         now = timezone.now()
         for index, (_, data, read) in enumerate(sorted(rows, key=lambda row: row[0])):
+            is_michal = data["recipient"].pk == users["michal"].pk
+            if is_michal and len(michal_notification_ids) >= 3:
+                continue
             # One reminder per demo event, even after shifting its occurrence dates.
             message = data.pop("message")
             if data["notification_type"] == types.EVENT_REMINDER:
@@ -115,6 +120,14 @@ class Command(BaseCommand):
                 created_at=now - timedelta(minutes=3 * index + 2)
             )
             created_count += int(created)
+            seeded_count += 1
+            if is_michal:
+                michal_notification_ids.append(notification.pk)
+        if len(michal_notification_ids) != 3:
+            raise CommandError("Brakuje trzech scenariuszy powiadomień Michała. Uruchom seed_demo.")
+        Notification.objects.filter(recipient=users["michal"]).exclude(
+            pk__in=michal_notification_ids
+        ).delete()
         self.stdout.write(self.style.SUCCESS(
-            f"Powiadomienia demonstracyjne: {len(rows)}; nowych: {created_count}."
+            f"Powiadomienia demonstracyjne: {seeded_count}; nowych: {created_count}. Michał: dokładnie 3."
         ))

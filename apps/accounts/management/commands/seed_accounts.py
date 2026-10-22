@@ -1,7 +1,6 @@
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
@@ -133,6 +132,10 @@ COORGANIZER_REQUESTS = [
 
     (GTA, "anna", "kuba", CS.ACCEPTED, CR.MODERATOR),
     (INDIE, "kuba", "kasia", CS.ACCEPTED, CR.ADMIN),
+    (INDIE, "michal", "ola", CS.ACCEPTED, CR.MODERATOR),
+    (INDIE, "michal", "adam", CS.ACCEPTED, CR.DEFAULT),
+    (INDIE, "michal", "natalia", CS.PENDING, CR.DEFAULT),
+    (MINECRAFT, "kuba", "anna", CS.ACCEPTED, CR.DEFAULT),
     (ELDEN_RING, "ola", "bartek", CS.ACCEPTED, CR.MODERATOR),
     (PORTAL, "ola", "adam", CS.PENDING, CR.DEFAULT),
 ]
@@ -160,7 +163,7 @@ def seed_admin():
     return created
 
 
-def seed_users():
+def seed_users(reset_passwords=False):
     users = {}
     created_count = 0
 
@@ -171,12 +174,14 @@ def seed_users():
                 "display_name": display_name,
                 "bio": bio,
                 "profile_visibility": visibility,
+                "email": f"{username.lower()}@example.test",
             },
         )
 
-        if created:
+        if created or reset_passwords:
             user.set_password(DEMO_PASSWORD)
             user.save(update_fields=["password"])
+        if created:
             created_count += 1
 
         users[username] = user
@@ -220,7 +225,7 @@ def seed_organizers(users):
 
     group.permissions.set(permissions)
 
-    group.user_set.set([
+    group.user_set.add(*[
         users[username]
         for username in ORGANIZER_USERNAMES
     ])
@@ -346,7 +351,13 @@ def seed_coorganizer_requests(users):
 
 
 class Command(BaseCommand):
-    help = "Seed development database with demo users and friendships."
+    help = "Prepare demo users, friendships and co-organizer roles centered on michal."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reset-passwords", action="store_true",
+            help="Reset passwords of the named demo users to demo123 (not admin).",
+        )
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
@@ -356,7 +367,7 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             admin_created = seed_admin()
-            users, users_created = seed_users()
+            users, users_created = seed_users(reset_passwords=options["reset_passwords"])
             seed_organizers(users)
             co_created, co_updated, co_skipped = seed_coorganizer_requests(users)
             requests_created, requests_updated = seed_friend_requests(users)

@@ -22,17 +22,26 @@ class PostListView(ListView):
     context_object_name='posts'
     paginate_by=15
 
+    def get_type(self):
+        post_type = self.request.GET.get("type", "").strip()
+        if post_type not in Post.PostType.values:
+            return ""
+        return post_type
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
+        post_type = self.get_type()
         context['q_value'] = query
         context['game_value'] = game
         context['tags_value'] = tags
+        context['type_value'] = post_type
+        context['post_types'] = Post.PostType.choices
         context['games'] = Game.objects.filter(posts__status=Post.StatusType.PUBLISHED).distinct().order_by("title", "pk")
         context['tags'] = Tag.objects.filter(posts__status=Post.StatusType.PUBLISHED).distinct().order_by("name", "pk")
-        context['has_filters'] = bool(query or game or tags)
+        context['has_filters'] = bool(query or game or tags or post_type)
         context['has_game_or_tag_filter'] = bool(game or tags)
         return context
 
@@ -43,9 +52,12 @@ class PostListView(ListView):
         title_q = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game_q = self.request.GET.get("game", "").strip()
         tags_q = self.request.GET.getlist("tags")
+        post_type = self.get_type()
 
         if title_q:
-            queryset = queryset.filter(title__icontains=title_q)
+            queryset = queryset.filter(Q(title__icontains=title_q) | Q(body__icontains=title_q))
+        if post_type:
+            queryset = queryset.filter(post_type=post_type)
         if game_q:
             queryset = queryset.filter(game__slug=game_q)
         if tags_q:
@@ -60,17 +72,26 @@ class MyPostListView(LoginRequiredMixin, ListView):
     paginate_by=15
     extra_context = {"is_my_posts": True}
 
+    def get_type(self):
+        post_type = self.request.GET.get("type", "").strip()
+        if post_type not in Post.PostType.values:
+            return ""
+        return post_type
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
+        post_type = self.get_type()
         context['q_value'] = query
         context['game_value'] = game
         context['tags_value'] = tags
+        context['type_value'] = post_type
+        context['post_types'] = Post.PostType.choices
         context['games'] = Game.objects.filter(posts__author=self.request.user).distinct().order_by("title", "pk")
         context['tags'] = Tag.objects.filter(posts__author=self.request.user).distinct().order_by("name", "pk")
-        context['has_filters'] = bool(query or game or tags)
+        context['has_filters'] = bool(query or game or tags or post_type)
         context['has_game_or_tag_filter'] = bool(game or tags)
         return context
 
@@ -82,8 +103,11 @@ class MyPostListView(LoginRequiredMixin, ListView):
         query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
+        post_type = self.get_type()
         if query:
-            queryset = queryset.filter(title__icontains=query)
+            queryset = queryset.filter(Q(title__icontains=query) | Q(body__icontains=query))
+        if post_type:
+            queryset = queryset.filter(post_type=post_type)
         if game:
             queryset = queryset.filter(game__slug=game)
         if tags:

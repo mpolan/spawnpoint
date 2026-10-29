@@ -17,8 +17,17 @@
   <form class="surface surface-body mb-3" role="search" method="get" action="{% if is_my_posts %}{% url 'community:my-posts' %}{% else %}{% url 'community:list' %}{% endif %}">
     <div class="row g-3 mb-3">
       <div class="col-md-6">
-        <label class="form-label" for="post-query">Tytuł posta</label>
-        <input class="form-control" type="search" id="post-query" name="title" value="{{ q_value }}" placeholder="Wpisz tytuł posta" />
+        <label class="form-label" for="post-query">Tytuł lub treść posta</label>
+        <input class="form-control" type="search" id="post-query" name="title" value="{{ q_value }}" placeholder="Wpisz szukaną frazę" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="post-type">Typ posta</label>
+        <select class="form-select" id="post-type" name="type">
+          <option value="">Wszystkie typy</option>
+          {% for value, label in post_types %}
+            <option value="{{ value }}"{% if value == type_value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
       </div>
       <div class="col-md-6">
         <label class="form-label" for="post-game">Gra</label>
@@ -86,7 +95,7 @@
         <p class="text-break mb-0">{{ post.body|truncatechars:400|linebreaksbr }}</p>
       </article>
     {% empty %}
-      <p class="surface surface-body quiet mb-0">{% if has_game_or_tag_filter %}Nie znaleziono postów spełniających wybrane kryteria.{% elif q_value %}Nie znaleziono postów o podanym tytule.{% elif is_my_posts %}Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.{% else %}Nie ma jeszcze opublikowanych postów.{% endif %}</p>
+      <p class="surface surface-body quiet mb-0">{% if type_value or has_game_or_tag_filter %}Nie znaleziono postów spełniających wybrane kryteria.{% elif q_value %}Nie znaleziono postów pasujących do wyszukiwania.{% elif is_my_posts %}Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.{% else %}Nie ma jeszcze opublikowanych postów.{% endif %}</p>
     {% endfor %}
   </div>
 

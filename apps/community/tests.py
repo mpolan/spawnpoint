@@ -1,10 +1,60 @@
+from io import StringIO
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.games.models import Game
+from .management.commands.seed_posts import AUTHORS, SEED_TAG, TOPICS
 from .models import Comment, Post, PostMedia, PostReaction, Tag
+
+
+class PostListViewTests(TestCase):
+    def test_empty_list_and_active_navigation(self):
+        response = self.client.get(reverse("community:list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "community/list.html")
+        self.assertContains(response, "Nie ma jeszcze opublikowanych postów.")
+        self.assertContains(response, '<a class="nav-link active" aria-current="location" href="/community/">Społeczność</a>', html=True)
+
+    def test_only_published_posts_are_shown_and_content_is_escaped(self):
+        author = get_user_model().objects.create_user(username="post-author", display_name="Autor wpisu")
+        game = Game.objects.create(title="Gra wpisu", slug="post-game")
+        Post.objects.create(author=author, game=game, title="Publiczny wpis", body='<script>alert("x")</script>', post_type="DI", status="PU")
+        Post.objects.create(title="Bez autora", body="Zachowana treść", post_type="QE", status="PU")
+        Post.objects.create(author=author, title="Tajny szkic", body="Nieopublikowana treść", post_type="DI")
+        response = self.client.get(reverse("community:list"))
+        self.assertContains(response, "Publiczny wpis")
+        self.assertContains(response, "Dyskusja")
+        self.assertContains(response, "Autor wpisu")
+        self.assertContains(response, reverse("accounts:detail", args=[author.username]))
+        self.assertContains(response, reverse("games:detail", args=[game.slug]))
+        self.assertContains(response, "Usunięty użytkownik")
+        self.assertNotContains(response, "Tajny szkic")
+        self.assertNotContains(response, "Nieopublikowana treść")
+        self.assertNotContains(response, '<script>alert("x")</script>')
+        self.assertContains(response, "&lt;script&gt;")
+
+    def test_pagination_with_equal_timestamps_is_stable(self):
+        posts = Post.objects.bulk_create([
+            Post(title=f"Wpis {index}", body="Treść", post_type="DI", status="PU")
+            for index in range(16)
+        ])
+        Post.objects.all().update(created_at=timezone.now())
+        response = self.client.get(reverse("community:list"), {"q": "test"})
+        self.assertEqual(len(response.context["posts"]), 15)
+        self.assertEqual(response.context["posts"][0].pk, posts[-1].pk)
+        self.assertContains(response, "Strona 1 z 2")
+        self.assertContains(response, "q=test&amp;page=2")
+        second = self.client.get(reverse("community:list"), {"page": 2})
+        self.assertEqual([post.pk for post in second.context["posts"]], [posts[0].pk])
+        self.assertContains(second, "Poprzednia")
+        self.assertNotContains(second, "Następna")
 
 
 class CommunityModelTests(TestCase):
@@ -131,3 +181,102 @@ class CommunityModelTests(TestCase):
         with self.assertRaises(ValidationError) as error:
             tag.full_clean()
         self.assertIn("slug", error.exception.message_dict)
+
+
+@override_settings(DEBUG=True)
+class SeedPostsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        for username in AUTHORS:
+            get_user_model().objects.create_user(username=username)
+        Game.objects.bulk_create([
+            Game(title=name, slug=f"local-{igdb_id}", igdb_id=igdb_id)
+            for igdb_id, name, *_ in TOPICS if igdb_id is not None
+        ])
+
+    def seed(self):
+        call_command("seed_posts", stdout=StringIO())
+
+    def test_scenarios_cover_types_statuses_relations_and_long_content(self):
+        games_before = list(Game.objects.order_by("pk").values())
+        self.seed()
+        self.assertEqual(Post.objects.count(), 50)
+        self.assertEqual(Post.objects.filter(status="PU").count(), 40)
+        self.assertEqual(Post.objects.filter(status="DR", author__username="michal").count(), 10)
+        for post_type in Post.PostType.values:
+            self.assertEqual(Post.objects.filter(post_type=post_type, status="PU").count(), 8)
+        self.assertEqual(Post.objects.filter(author=None).count(), 1)
+        self.assertEqual(Post.objects.filter(game=None).count(), 10)
+        self.assertTrue(Comment.objects.exists())
+        self.assertSetEqual(set(PostReaction.objects.values_list("reaction_type", flat=True)), {"LI", "DI"})
+        self.assertTrue(any(len(body) > 400 for body in Post.objects.values_list("body", flat=True)))
+        self.assertEqual(list(Game.objects.order_by("pk").values()), games_before)
+        for post in Post.objects.all():
+            post.full_clean(exclude=["author"] if post.author_id is None else None)
+            self.assertTrue(post.tags.filter(slug=SEED_TAG).exists())
+        for model in (Comment, PostReaction, Tag):
+            for obj in model.objects.all():
+                obj.full_clean()
+
+    def test_rerun_preserves_ids_other_content_and_accounts(self):
+        self.seed()
+        post = Post.objects.filter(status="PU").first()
+        original_body = post.body
+        Post.objects.filter(pk=post.pk).update(body="Changed demo", status="DR")
+        other = Post.objects.create(
+            title=post.title, author=get_user_model().objects.get(username="michal"),
+            body="My own post", post_type="DI", status="PU",
+        )
+        comment = Comment.objects.create(post=post, author=other.author, body="My own comment")
+        models = (Post, Tag, Comment, PostReaction)
+        ids = {model: set(model.objects.values_list("pk", flat=True)) for model in models}
+        accounts_before = list(get_user_model().objects.order_by("pk").values())
+        self.seed()
+        for model in models:
+            self.assertSetEqual(set(model.objects.values_list("pk", flat=True)), ids[model])
+        post.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(post.body, original_body)
+        self.assertEqual(post.status, "PU")
+        self.assertEqual(other.body, "My own post")
+        self.assertTrue(Comment.objects.filter(pk=comment.pk).exists())
+        self.assertEqual(list(get_user_model().objects.order_by("pk").values()), accounts_before)
+
+    def test_reuses_existing_tag_case_insensitively(self):
+        tag = Tag.objects.create(name="KOOPERACJA", slug="existing-coop-tag")
+        self.seed()
+        self.assertEqual(Tag.objects.filter(name__iexact="kooperacja").count(), 1)
+        self.assertTrue(tag.posts.exists())
+
+    def test_missing_user_leaves_no_partial_data(self):
+        get_user_model().objects.filter(username="michal").delete()
+        with self.assertRaisesMessage(CommandError, "seed_accounts"):
+            self.seed()
+        self.assertFalse(Post.objects.exists())
+        self.assertFalse(Tag.objects.exists())
+
+    def test_missing_igdb_game_leaves_no_partial_data(self):
+        Game.objects.filter(igdb_id=1942).delete()
+        with self.assertRaisesMessage(CommandError, "sync_top_games"):
+            self.seed()
+        self.assertFalse(Post.objects.exists())
+        self.assertFalse(Tag.objects.exists())
+
+    @override_settings(DEBUG=False)
+    def test_requires_debug(self):
+        with self.assertRaisesMessage(CommandError, "DEBUG=True"):
+            self.seed()
+        self.assertFalse(Post.objects.exists())
+
+    def test_published_posts_fill_three_pages_without_drafts(self):
+        self.seed()
+        # HTTP rendering does not need the seed-only DEBUG=True override or its toolbar.
+        with self.settings(DEBUG=False):
+            pages = [self.client.get(reverse("community:list"), {"page": page}) for page in (1, 2, 3)]
+        self.assertEqual([len(page.context["posts"]) for page in pages], [15, 15, 10])
+        seen = []
+        for page in pages:
+            self.assertEqual(page.status_code, 200)
+            self.assertTrue(all(post.status == "PU" for post in page.context["posts"]))
+            seen.extend(post.pk for post in page.context["posts"])
+        self.assertEqual(len(set(seen)), 40)

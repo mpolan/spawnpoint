@@ -1,13 +1,17 @@
 {% extends 'base.html' %}
 
-{% block title %}Społeczność{% endblock %}
+{% block title %}
+  Społeczność
+{% endblock %}
 
 {% block content %}
   <header class="page-heading">
     <h1>Społeczność</h1>
     <p>Dyskusje, pytania, poradniki i wspólne szukanie ekipy.</p>
   </header>
-
+  {% if user.is_authenticated %}
+    <a href="{% url 'community:create-post' %}">Utwórz posta</a>
+  {% endif %}
   <div class="d-grid gap-3">
     {% for post in posts %}
       <article class="surface surface-body">

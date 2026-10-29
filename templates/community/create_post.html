@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+
+{% block title %}Utwórz Posta{% endblock %}
+
+{% block content %}
+  <section class="surface surface-body form-panel">
+    <header class="page-heading"><h1>Utwórz Posta</h1></header>
+    <form action="{% url 'community:create-post' %}" method="post">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="form-actions">
+        <button class="btn btn-accent" type="submit">Dodaj Posta</button>
+        <a class="btn btn-outline-light" href="{% url 'community:list' %}">Anuluj</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

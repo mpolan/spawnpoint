@@ -217,6 +217,31 @@ class PostManagementTests(TestCase):
         self.assertContains(response, self.post.title)
         self.assertNotContains(response, other.title)
 
+    def test_my_posts_has_own_heading_and_status_badges(self):
+        Post.objects.create(author=self.owner, title="Publiczny wpis właściciela", body="Treść", post_type="DI", status="PU")
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("community:my-posts"))
+        self.assertContains(response, "<h1>Moje posty</h1>", html=True)
+        self.assertContains(response, "Twoje szkice i opublikowane wpisy.")
+        self.assertContains(response, '<span class="status-label status-warning">Szkic</span>', html=True)
+        self.assertContains(response, '<span class="status-label">Opublikowany</span>', html=True)
+        public = self.client.get(reverse("community:list"))
+        self.assertContains(public, "<h1>Społeczność</h1>", html=True)
+        self.assertNotContains(public, '<span class="status-label">Opublikowany</span>', html=True)
+
+    def test_my_posts_empty_state(self):
+        self.client.force_login(self.outsider)
+        response = self.client.get(reverse("community:my-posts"))
+        self.assertContains(response, "Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.")
+        self.assertNotContains(response, "Nie ma jeszcze opublikowanych postów.")
+
+    def test_create_button_saves_draft_and_edit_keeps_save_changes(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("community:create-post"))
+        self.assertContains(response, '<button class="btn btn-accent" type="submit">Zapisz szkic</button>', html=True)
+        response = self.client.get(self.url("update"))
+        self.assertContains(response, '<button class="btn btn-accent" type="submit">Zapisz zmiany</button>', html=True)
+
     def test_staff_can_view_edit_publish_unpublish_and_delete_another_authors_post(self):
         self.client.force_login(self.staff)
         detail = reverse("community:detail", args=[self.post.pk])

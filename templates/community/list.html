@@ -1,17 +1,26 @@
 {% extends 'base.html' %}
 
 {% block title %}
-  Społeczność
+  {% if is_my_posts %}Moje posty{% else %}Społeczność{% endif %}
 {% endblock %}
 
 {% block content %}
   <header class="page-heading">
-    <h1>Społeczność</h1>
-    <p>Dyskusje, pytania, poradniki i wspólne szukanie ekipy.</p>
+    {% if is_my_posts %}
+      <h1>Moje posty</h1>
+      <p>Twoje szkice i opublikowane wpisy.</p>
+    {% else %}
+      <h1>Społeczność</h1>
+      <p>Dyskusje, pytania, poradniki i wspólne szukanie ekipy.</p>
+    {% endif %}
   </header>
   {% if user.is_authenticated %}
     <a href="{% url 'community:create-post' %}">Utwórz posta</a>
-    <a href="{% url 'community:my-posts' %}">Moje Posty</a>
+    {% if is_my_posts %}
+      <a href="{% url 'community:list' %}">Wszystkie posty</a>
+    {% else %}
+      <a href="{% url 'community:my-posts' %}">Moje posty</a>
+    {% endif %}
   {% endif %}
   <div class="d-grid gap-3">
     {% for post in posts %}
@@ -19,6 +28,13 @@
         <header>
           <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <span class="status-label">{{ post.get_post_type_display }}</span>
+            {% if is_my_posts %}
+              {% if post.status == 'DR' %}
+                <span class="status-label status-warning">Szkic</span>
+              {% elif post.status == 'PU' %}
+                <span class="status-label">Opublikowany</span>
+              {% endif %}
+            {% endif %}
             {% if post.game %}
               <a class="small text-break" href="{% url 'games:detail' post.game.slug %}">{{ post.game.title }}</a>
             {% endif %}
@@ -38,7 +54,7 @@
         <p class="text-break mb-0">{{ post.body|truncatechars:400|linebreaksbr }}</p>
       </article>
     {% empty %}
-      <p class="surface surface-body quiet mb-0">Nie ma jeszcze opublikowanych postów.</p>
+      <p class="surface surface-body quiet mb-0">{% if is_my_posts %}Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.{% else %}Nie ma jeszcze opublikowanych postów.{% endif %}</p>
     {% endfor %}
   </div>
 

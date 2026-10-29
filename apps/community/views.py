@@ -33,6 +33,7 @@ class MyPostListView(LoginRequiredMixin, ListView):
     template_name='community/list.html'
     context_object_name='posts'
     paginate_by=15
+    extra_context = {"is_my_posts": True}
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related("author", "game")

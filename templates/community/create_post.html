@@ -9,7 +9,7 @@
       {% csrf_token %}
       {% include "includes/form_fields.html" %}
       <div class="form-actions">
-        <button class="btn btn-accent" type="submit">{% if object %}Zapisz zmiany{% else %}Dodaj post{% endif %}</button>
+        <button class="btn btn-accent" type="submit">{% if object %}Zapisz zmiany{% else %}Zapisz szkic{% endif %}</button>
         <a class="btn btn-outline-light" href="{% if object %}{% url 'community:detail' object.pk %}{% else %}{% url 'community:list' %}{% endif %}">Anuluj</a>
       </div>
     </form>

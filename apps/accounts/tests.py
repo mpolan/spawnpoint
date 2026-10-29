@@ -240,7 +240,10 @@ class UserDetailViewTest(TestCase):
     def setUp(self):
         self.user1 = User.objects.create_user(
             username='user1',
-            password='user1_password'
+            password='user1_password',
+            first_name='Jan',
+            last_name='Kowalski',
+            bio='Opis profilu sprawdzany w testach widoczności.',
         )
         self.user2 = User.objects.create_user(
             username='user2',
@@ -259,7 +262,9 @@ class UserDetailViewTest(TestCase):
         response = self.client.get(url)
     
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Informacje o użytkowniku")
+        self.assertTrue(response.context["can_view_full_profile"])
+        self.assertContains(response, "O graczu")
+        self.assertContains(response, self.user1.bio)
 
     def test_private_profile_anonymous_access(self):
         self.user1.profile_visibility=User.ProfileVisibility.PRIVATE
@@ -269,8 +274,11 @@ class UserDetailViewTest(TestCase):
         response = self.client.get(url)
     
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "Informacje o użytkowniku")
-        self.assertContains(response, "Ten użytkownik ograniczył widoczność swojego profilu.")
+        self.assertFalse(response.context["can_view_full_profile"])
+        self.assertNotContains(response, "O graczu")
+        self.assertNotContains(response, self.user1.bio)
+        self.assertNotContains(response, self.user1.last_name)
+        self.assertContains(response, "Ten gracz ograniczył widoczność swojego profilu.")
 
     def test_friends_only_profile_friend_access(self):
         self.user1.profile_visibility=User.ProfileVisibility.FRIENDS
@@ -288,6 +296,8 @@ class UserDetailViewTest(TestCase):
         response = self.client.get(url)
     
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Informacje o użytkowniku")
+        self.assertTrue(response.context["can_view_full_profile"])
+        self.assertContains(response, "O graczu")
+        self.assertContains(response, self.user1.bio)
     
         

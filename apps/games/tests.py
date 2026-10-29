@@ -124,7 +124,7 @@ class GameListViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "games/list.html")
         self.assertContains(
-            response, "List of games available in the system."
+            response, "Przeglądaj katalog i znajdź kolejny tytuł do ogrania."
         )
 
     def test_game_list_contains_all_games(self):

@@ -3,7 +3,9 @@
 <nav class="page-breadcrumbs" aria-label="Ścieżka nawigacji">
   <ol>
     <li><a href="{% url 'home' %}">Start</a></li>
-    {% if route.namespace == 'games' %}
+    {% if route.namespace == 'community' %}
+      <li aria-current="page">Społeczność</li>
+    {% elif route.namespace == 'games' %}
       {% if route.url_name == 'list' %}<li aria-current="page">Gry</li>{% else %}
         <li><a href="{% url 'games:list' %}">Gry</a></li>
         {% if game %}<li aria-current="page">{{ game.title }}</li>

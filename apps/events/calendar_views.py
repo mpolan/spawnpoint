@@ -59,6 +59,9 @@ class EventCalendarFeedView(View):
             ),
             "extendedProps": {
                 "category": occurrence.event.category,
+                "description": occurrence.event.description,
+                "mode": occurrence.get_mode_display(),
+                "location": occurrence.location,
             },
         }
         for occurrence in occurrences

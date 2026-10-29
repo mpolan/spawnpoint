@@ -12,7 +12,8 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.games.models import Game
-from .management.commands.seed_events import EVENTS_DATA, TOP_50_PATH
+from .management.commands.seed_events import EVENTS_DATA, TOP_GAMES_PATH
+from apps.accounts.management.commands.seed_accounts import COORGANIZER_REQUESTS
 from .models import Event, EventCoOrganizer, EventOccurrence, EventRegistration
 from .permissions import (
     can_manage_coorganizers, can_cancel_coorganizer_invitation,
@@ -28,7 +29,7 @@ from .services import (
 class SeedEventsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        with TOP_50_PATH.open(encoding="utf-8") as source:
+        with TOP_GAMES_PATH.open(encoding="utf-8") as source:
             cls.top_games = json.load(source)
         # Deliberately use local slugs unlike the names/slugs supplied by IGDB.
         Game.objects.bulk_create([
@@ -67,7 +68,7 @@ class SeedEventsTests(TestCase):
     def test_missing_game_reports_sync_command_before_creating_events(self):
         # A manual game with the expected slug must not substitute for IGDB data.
         Game.objects.filter(igdb_id=1020).update(igdb_id=None, slug="grand-theft-auto-v")
-        with self.assertRaisesMessage(CommandError, "sync_top_50_games") as error:
+        with self.assertRaisesMessage(CommandError, "sync_top_games") as error:
             self.seed()
         self.assertIn("Grand Theft Auto V (IGDB ID: 1020)", str(error.exception))
         self.assertFalse(Event.objects.exists())
@@ -75,12 +76,12 @@ class SeedEventsTests(TestCase):
     def test_games_must_be_in_current_top_50_file(self):
         data = [game for game in self.top_games if game["id"] != 1020]
         with patch("apps.events.management.commands.seed_events.json.load", return_value=data):
-            with self.assertRaisesMessage(CommandError, "nie występują w top_50.json"):
+            with self.assertRaisesMessage(CommandError, "nie występują w top_N.json"):
                 self.seed()
         self.assertFalse(Event.objects.exists())
 
     def test_unreadable_top_50_file_reports_command_error(self):
-        with patch("apps.events.management.commands.seed_events.TOP_50_PATH") as path:
+        with patch("apps.events.management.commands.seed_events.TOP_GAMES_PATH") as path:
             path.open.side_effect = OSError("Missing file")
             with self.assertRaisesMessage(CommandError, "Nie można wczytać listy gier"):
                 self.seed()
@@ -89,7 +90,7 @@ class SeedEventsTests(TestCase):
     def test_account_seed_can_assign_coorganizers_to_updated_events(self):
         self.seed()
         call_command("seed_accounts", stdout=StringIO())
-        self.assertEqual(EventCoOrganizer.objects.count(), 25)
+        self.assertEqual(EventCoOrganizer.objects.count(), len(COORGANIZER_REQUESTS))
 
     @override_settings(DEBUG=False)
     def test_requires_debug(self):

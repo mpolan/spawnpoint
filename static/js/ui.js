@@ -2,6 +2,52 @@
 
 document.documentElement.classList.add("ui-ready");
 
+const notificationsPanel = document.getElementById("notificationsPanel");
+if (notificationsPanel) {
+  const bell = document.getElementById("notificationsDropdown");
+  for (const form of notificationsPanel.querySelectorAll(".notification-entry")) {
+    const button = form.querySelector(".notification-item");
+    let pending = false;
+    button.addEventListener("mouseenter", async () => {
+      if (pending || form.dataset.isRead === "true") return;
+      pending = true;
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Accept": "application/json",
+            "X-CSRFToken": form.querySelector('[name="csrfmiddlewaretoken"]').value
+          }
+        });
+        if (!response.ok || response.redirected) return;
+        const result = await response.json();
+        if (result.is_read !== true) return;
+        form.dataset.isRead = "true";
+        button.classList.remove("notification-unread");
+        button.querySelector(".notification-unread-dot")?.remove();
+        button.querySelector(".notification-unread-label")?.remove();
+
+        const count = Math.max(0, Number(notificationsPanel.dataset.unreadCount) - 1);
+        notificationsPanel.dataset.unreadCount = String(count);
+        const badge = notificationsPanel.querySelector(".notification-count");
+        if (count > 0) {
+          if (badge) badge.textContent = `Nieodczytane: ${count}`;
+          bell.setAttribute("aria-label", `Powiadomienia, nieodczytane: ${count}`);
+        } else {
+          badge?.remove();
+          bell.querySelector(".notification-dot")?.remove();
+          bell.setAttribute("aria-label", "Powiadomienia");
+        }
+      } catch {
+        // Keep the unread state on failure; another hover retries the request.
+      } finally {
+        pending = false;
+      }
+    });
+  }
+}
+
 for (const selector of [".nav-toggle", ".filter-toggle"]) {
   const button = document.querySelector(selector);
   const panel = button && document.getElementById(button.getAttribute("aria-controls"));

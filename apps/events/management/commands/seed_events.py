@@ -17,7 +17,7 @@ from apps.games.models import Game
 
 
 User = get_user_model()
-TOP_50_PATH = Path(games.__file__).resolve().parent / "data" / "top_50.json"
+TOP_GAMES_PATH = Path(games.__file__).resolve().parent / "data" / "top_N.json"
 
 def slot(
     days,
@@ -43,7 +43,7 @@ def slot(
     }
 
 
-# Game references use IGDB IDs from top_50.json, independent of local slugs.
+# Game references use IGDB IDs from top_N.json, independent of local slugs.
 EVENTS_DATA = [
     {
         "title": "Grand Theft Auto V - wspólne kontrakty",
@@ -137,12 +137,18 @@ EVENTS_DATA = [
             slot(
                 36, 18, duration=4, capacity=8,
                 status=EventOccurrence.StatusType.CANCELLED,
+                registrations={"michal": EventRegistration.StatusType.REGISTERED},
             ),
         ],
     },
     {
         "title": "Spotkanie społeczności SpawnPoint",
-        "description": "Spotkanie integracyjne społeczności graczy.",
+        "description": (
+            "Spotkanie społeczności prowadzone przez Michała. Najpierw poznajemy nowych "
+            "graczy, później planujemy wspólne sesje i dzielimy się rekomendacjami. "
+            "Anna koordynuje zapisy, Kuba prowadzi spotkanie, a Ola pomaga uczestnikom. "
+            "Można dołączyć bez wcześniejszego doświadczenia."
+        ),
         "organizer": "michal",
         "games": [],
         "category": Event.CategoryType.REGULAR,
@@ -154,10 +160,16 @@ EVENTS_DATA = [
                 4, 17, duration=3,
                 mode=EventOccurrence.ModeType.IN_PERSON,
                 location="Warszawa, ul. Marszałkowska 1",
+                capacity=12,
                 registrations={
                     "ola": EventRegistration.StatusType.REGISTERED,
+                    "anna": EventRegistration.StatusType.REGISTERED,
+                    "kuba": EventRegistration.StatusType.REGISTERED,
                 },
             ),
+            slot(12, 19, capacity=10, registrations={
+                "anna": EventRegistration.StatusType.REGISTERED,
+            }),
         ],
     },
     {
@@ -217,12 +229,12 @@ def make_datetime(days, hour):
     )
 
 
-def seed_data():
+def seed_data(refresh_dates=False):
     try:
-        with TOP_50_PATH.open(encoding="utf-8") as source:
+        with TOP_GAMES_PATH.open(encoding="utf-8") as source:
             top_games = {game["id"]: game["name"] for game in json.load(source)}
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise CommandError(f"Nie można wczytać listy gier {TOP_50_PATH}: {exc}") from exc
+        raise CommandError(f"Nie można wczytać listy gier {TOP_GAMES_PATH}: {exc}") from exc
 
     required_games = {
         igdb_id
@@ -233,7 +245,7 @@ def seed_data():
     outside_top_50 = required_games - set(top_games)
     if outside_top_50:
         raise CommandError(
-            "Gry wydarzeń nie występują w top_50.json (IGDB ID): "
+            "Gry wydarzeń nie występują w top_N.json (IGDB ID): "
             + ", ".join(map(str, sorted(outside_top_50)))
             + ". Zaktualizuj EVENTS_DATA."
         )
@@ -248,7 +260,7 @@ def seed_data():
                 f"{top_games[igdb_id]} (IGDB ID: {igdb_id})"
                 for igdb_id in sorted(missing_games)
             )
-            + ". Uruchom najpierw python manage.py sync_top_50_games."
+            + ". Uruchom najpierw python manage.py sync_top_games."
         )
 
 
@@ -310,12 +322,13 @@ def seed_data():
 
         # Zachowujemy już istniejące terminy i zapisy.
         # Dzięki temu ponowny seed ich nie duplikuje.
-        if event.occurrences.exists():
+        existing_occurrences = list(event.occurrences.order_by("starts_at", "pk"))
+        if existing_occurrences and not refresh_dates:
             continue
 
         # ============== OCCURRENCES ==============
 
-        for occurrence_data in data["occurrences"]:
+        for index, occurrence_data in enumerate(data["occurrences"]):
             starts_at = make_datetime(
                 occurrence_data["days"],
                 occurrence_data["hour"],
@@ -329,37 +342,36 @@ def seed_data():
                 == EventOccurrence.ModeType.ONLINE
             )
 
-            occurrence = EventOccurrence(
-                event=event,
-                starts_at=starts_at,
-                ends_at=ends_at,
-                capacity=occurrence_data["capacity"],
-                mode=occurrence_data["mode"],
-                location=occurrence_data["location"],
-                meeting_url=(
+            occurrence = (
+                existing_occurrences[index] if index < len(existing_occurrences)
+                else EventOccurrence(event=event)
+            )
+            values = dict(
+                starts_at=starts_at, ends_at=ends_at,
+                capacity=occurrence_data["capacity"], mode=occurrence_data["mode"],
+                location=occurrence_data["location"], meeting_url=(
                     "https://example.com/spawnpoint-demo"
                     if is_online else ""
                 ),
                 price=Decimal(occurrence_data["price"]),
                 status=occurrence_data["status"],
             )
-
+            for field, value in values.items():
+                setattr(occurrence, field, value)
+            is_new = occurrence.pk is None
             occurrence.full_clean()
             occurrence.save()
-            created_occurrences += 1
+            created_occurrences += int(is_new)
 
             # ============== REGISTRATIONS ==============
 
             for username, status in occurrence_data["registrations"].items():
-                registration = EventRegistration(
+                registration, created = EventRegistration.objects.update_or_create(
                     occurrence=occurrence,
                     user=users[username],
-                    status=status,
+                    defaults={"status": status},
                 )
-
-                registration.full_clean()
-                registration.save()
-                created_registrations += 1
+                created_registrations += int(created)
 
     return (
         created_events,
@@ -369,7 +381,13 @@ def seed_data():
 
 
 class Command(BaseCommand):
-    help = "Seed sample events using IGDB games synchronized from top_50.json."
+    help = "Seed presentation events using existing IGDB games from top_N.json."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--refresh-dates", action="store_true",
+            help="Refresh demo dates relative to today and restore scenario registrations, preserving IDs.",
+        )
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
@@ -381,7 +399,7 @@ class Command(BaseCommand):
         self.stdout.write("Seeding Events database...")
 
         with transaction.atomic():
-            events, occurrences, registrations = seed_data()
+            events, occurrences, registrations = seed_data(refresh_dates=options["refresh_dates"])
 
         self.stdout.write(
             self.style.SUCCESS(

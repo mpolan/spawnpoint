@@ -26,7 +26,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes", "y")
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost;127.0.0.1").split(";")
-CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "localhost;127.0.0.1").split(";")
+CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "https://localhost;https://127.0.0.1").split(";")
 
 # Application definition
 
@@ -70,6 +70,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                #? notification
+                'apps.notifications.context_processors.notification_context',
             ],
         },
     },

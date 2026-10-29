@@ -11,6 +11,7 @@
   </header>
   {% if user.is_authenticated %}
     <a href="{% url 'community:create-post' %}">Utwórz posta</a>
+    <a href="{% url 'community:my-posts' %}">Moje Posty</a>
   {% endif %}
   <div class="d-grid gap-3">
     {% for post in posts %}

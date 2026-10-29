@@ -1,11 +1,15 @@
 from io import StringIO
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import INFO, SUCCESS, get_messages
+from django.contrib.messages.storage.cookie import CookieStorage
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.db import IntegrityError, close_old_connections, transaction
+from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
 
@@ -90,10 +94,13 @@ class PostDetailViewTests(TestCase):
         self.assertContains(response, "Usunięty użytkownik")
         self.assertContains(response, "Inna treść")
 
-    def test_draft_is_not_public_even_to_logged_in_author(self):
+    def test_draft_is_visible_only_to_its_author(self):
         url = reverse("community:detail", args=[self.draft.pk])
         self.assertEqual(self.client.get(url).status_code, 404)
         self.client.force_login(self.author)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        outsider = get_user_model().objects.create_user(username="draft-outsider")
+        self.client.force_login(outsider)
         self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_missing_post_returns_404(self):
@@ -102,6 +109,180 @@ class PostDetailViewTests(TestCase):
     def test_list_titles_link_to_details(self):
         response = self.client.get(reverse("community:list"))
         self.assertContains(response, f'<a href="{reverse("community:detail", args=[self.post.pk])}">{self.post.title}</a>', html=True)
+
+
+class PostManagementTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user(username="post-owner")
+        cls.outsider = get_user_model().objects.create_user(username="post-outsider")
+        cls.staff = get_user_model().objects.create_user(username="post-staff", is_staff=True)
+        cls.post = Post.objects.create(author=cls.owner, title="Wpis właściciela", body="Treść wpisu", post_type="DI")
+
+    def url(self, action):
+        return reverse(f"community:{action}-post", args=[self.post.pk])
+
+    def test_publish_and_unpublish_are_idempotent(self):
+        self.client.force_login(self.owner)
+        for action, status, text in (
+            ("publish", "PU", "Post został opublikowany."),
+            ("unpublish", "DR", "Publikacja została cofnięta. Post zapisano jako szkic."),
+        ):
+            response = self.client.post(self.url(action))
+            self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]))
+            self.assertEqual([(m.level, str(m)) for m in get_messages(response.wsgi_request)], [(SUCCESS, text)])
+            self.post.refresh_from_db()
+            self.assertEqual(self.post.status, status)
+            updated_at = self.post.updated_at
+            response = self.client.post(self.url(action))
+            self.assertEqual([m.level for m in get_messages(response.wsgi_request)], [INFO])
+            self.post.refresh_from_db()
+            self.assertEqual(self.post.updated_at, updated_at)
+            self.client.get(response.url)  # Consume the message before the next action.
+
+    def test_outsider_cannot_manage_published_posts_or_drafts(self):
+        self.client.force_login(self.outsider)
+        for status in ("DR", "PU"):
+            Post.objects.filter(pk=self.post.pk).update(status=status)
+            for action in ("update", "delete", "publish", "unpublish"):
+                self.assertEqual(self.client.post(self.url(action), {"title": "Hacked"}).status_code, 404)
+                self.assertEqual(self.client.get(self.url(action)).status_code, 404 if action in ("update", "delete") else 405)
+            self.post.refresh_from_db()
+            self.assertEqual(self.post.status, status)
+            self.assertEqual(self.post.title, "Wpis właściciela")
+
+    def test_anonymous_management_requires_login(self):
+        urls = [self.url(action) for action in ("update", "delete", "publish", "unpublish")]
+        urls.append(reverse("community:my-posts"))
+        for url in urls:
+            self.assertEqual(self.client.get(url).status_code, 302)
+            self.assertEqual(self.client.post(url).status_code, 302)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.status, "DR")
+
+    def test_publishing_requires_post_and_csrf(self):
+        self.client.force_login(self.owner)
+        for action in ("publish", "unpublish"):
+            self.assertEqual(self.client.get(self.url(action)).status_code, 405)
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.owner)
+        client.get(reverse("community:detail", args=[self.post.pk]))
+        self.assertEqual(client.post(self.url("publish")).status_code, 403)
+        token = client.cookies["csrftoken"].value
+        self.assertEqual(client.post(self.url("publish"), HTTP_X_CSRFTOKEN=token).status_code, 302)
+
+    def test_edit_updates_the_same_post_and_preserves_owner_and_status(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url("update"))
+        self.assertContains(response, f'action="{self.url("update")}"')
+        self.assertContains(response, "Zapisz zmiany")
+        count = Post.objects.count()
+        response = self.client.post(self.url("update"), {
+            "title": "Poprawiony tytuł", "body": "Nowa treść", "post_type": "GU",
+            "author": self.outsider.pk, "status": "PU",
+        })
+        self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]))
+        self.assertEqual(Post.objects.count(), count)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.title, "Poprawiony tytuł")
+        self.assertEqual(self.post.author, self.owner)
+        self.assertEqual(self.post.status, "DR")
+
+    def test_delete_requires_confirmation_post(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.url("delete")).status_code, 200)
+        self.assertTrue(Post.objects.filter(pk=self.post.pk).exists())
+        response = self.client.post(self.url("delete"))
+        self.assertRedirects(response, reverse("community:my-posts"))
+        self.assertFalse(Post.objects.filter(pk=self.post.pk).exists())
+
+    def test_management_buttons_are_visible_only_to_owner_and_staff(self):
+        Post.objects.filter(pk=self.post.pk).update(status="PU")
+        detail = reverse("community:detail", args=[self.post.pk])
+        for user in (None, self.outsider, self.owner, self.staff):
+            if user is None:
+                self.client.logout()
+            else:
+                self.client.force_login(user)
+            response = self.client.get(detail)
+            assertion = self.assertContains if user in (self.owner, self.staff) else self.assertNotContains
+            for action in ("update", "delete", "unpublish"):
+                assertion(response, self.url(action))
+            self.assertNotContains(response, self.url("publish"))
+
+    def test_my_posts_excludes_other_authors(self):
+        other = Post.objects.create(author=self.outsider, title="Cudzy szkic", body="Ukryta treść", post_type="DI")
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("community:my-posts"))
+        self.assertContains(response, self.post.title)
+        self.assertNotContains(response, other.title)
+
+    def test_staff_can_view_edit_publish_unpublish_and_delete_another_authors_post(self):
+        self.client.force_login(self.staff)
+        detail = reverse("community:detail", args=[self.post.pk])
+        response = self.client.get(detail)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.url("publish"))
+        self.assertContains(response, self.url("update"))
+        self.assertEqual(self.client.get(self.url("update")).status_code, 200)
+        response = self.client.post(self.url("update"), {
+            "title": "Poprawka moderatora", "body": "Poprawiona treść", "post_type": "DI",
+        })
+        self.assertRedirects(response, detail)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.title, "Poprawka moderatora")
+        self.assertEqual(self.post.author, self.owner)
+        for action, status in (("publish", "PU"), ("unpublish", "DR")):
+            self.assertRedirects(self.client.post(self.url(action)), detail)
+            self.post.refresh_from_db()
+            self.assertEqual(self.post.status, status)
+        self.assertEqual(self.client.get(self.url("delete")).status_code, 200)
+        self.assertRedirects(self.client.post(self.url("delete")), reverse("community:my-posts"))
+        self.assertFalse(Post.objects.filter(pk=self.post.pk).exists())
+
+    def test_staff_can_manage_posts_without_an_author(self):
+        Post.objects.filter(pk=self.post.pk).update(author=None)
+        self.client.force_login(self.staff)
+        detail = reverse("community:detail", args=[self.post.pk])
+        self.assertContains(self.client.get(detail), self.url("publish"))
+        for action, status in (("publish", "PU"), ("unpublish", "DR")):
+            self.assertRedirects(self.client.post(self.url(action)), detail)
+            self.post.refresh_from_db()
+            self.assertEqual(self.post.status, status)
+            self.assertIsNone(self.post.author_id)
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class PostPublicationConcurrencyTests(TransactionTestCase):
+    def test_concurrent_state_changes_apply_once(self):
+        from .views import PostPublishView, PostUnPublishView
+
+        owner = get_user_model().objects.create_user(username="concurrent-owner")
+        for view, initial, expected in (
+            (PostPublishView, "DR", "PU"), (PostUnPublishView, "PU", "DR"),
+        ):
+            with self.subTest(view=view.__name__):
+                post = Post.objects.create(author=owner, title="Równoległy wpis", body="Treść", post_type="DI", status=initial)
+                barrier = Barrier(2)
+
+                def change_status():
+                    close_old_connections()
+                    try:
+                        request = RequestFactory().post("/community/action/")
+                        request.user = owner
+                        request._messages = CookieStorage(request)
+                        barrier.wait(timeout=10)
+                        response = view.as_view()(request, pk=post.pk)
+                        return response.status_code, [m.level for m in get_messages(request)]
+                    finally:
+                        close_old_connections()
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    results = list(pool.map(lambda _: change_status(), range(2)))
+                self.assertEqual(sorted(levels[0] for _, levels in results), sorted([SUCCESS, INFO]))
+                self.assertTrue(all(status == 302 for status, _ in results))
+                post.refresh_from_db()
+                self.assertEqual(post.status, expected)
 
 
 class CommunityModelTests(TestCase):

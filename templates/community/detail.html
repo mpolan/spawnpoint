@@ -1,12 +1,15 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ post.title }} | Społeczność{% endblock %}
+{% block title %}
+  {{ post.title }} | Społeczność
+{% endblock %}
 
 {% block content %}
   <article class="surface surface-body">
     <header class="mb-4">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <span class="status-label">{{ post.get_post_type_display }}</span>
+        {% if is_draft %}<span class="status-label status-warning">Szkic — widoczny dla autora</span>{% endif %}
         {% if post.game %}
           <a class="small text-break" href="{% url 'games:detail' post.game.slug %}">{{ post.game.title }}</a>
         {% endif %}
@@ -24,11 +27,30 @@
       </div>
       {% if post.tags.all %}
         <ul class="tag-list mt-3 mb-0" aria-label="Tagi posta">
-          {% for tag in post.tags.all %}<li>{{ tag.name }}</li>{% endfor %}
+          {% for tag in post.tags.all %}
+            <li>{{ tag.name }}</li>
+          {% endfor %}
         </ul>
       {% endif %}
     </header>
     <div class="text-break">{{ post.body|linebreaks }}</div>
   </article>
+  {% if can_manage_post %}
+    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Zarządzanie postem">
+      <a class="btn btn-outline-light" href="{% url 'community:update-post' post.pk %}">Edytuj post</a>
+      {% if is_draft %}
+        <form class="inline-form" action="{% url 'community:publish-post' post.pk %}" method="post">
+          {% csrf_token %}
+          <button class="btn btn-accent" type="submit">Opublikuj</button>
+        </form>
+      {% elif is_published %}
+        <form class="inline-form" action="{% url 'community:unpublish-post' post.pk %}" method="post">
+          {% csrf_token %}
+          <button class="btn btn-outline-light" type="submit">Cofnij publikację</button>
+        </form>
+      {% endif %}
+      <a class="btn btn-outline-danger ms-sm-auto" href="{% url 'community:delete-post' post.pk %}">Usuń post</a>
+    </nav>
+  {% endif %}
   <a class="d-inline-block mt-3" href="{% url 'community:list' %}">&laquo; Wróć do społeczności</a>
 {% endblock %}

@@ -1,14 +1,16 @@
 from typing import Any
 from django.urls import reverse_lazy
-from django.shortcuts import redirect
+from django.shortcuts import redirect, get_object_or_404
 from django.views import View
-from django.views.generic import ListView, DetailView, FormView
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
+from django.db import transaction
 from uuid import uuid4
 from django.utils.text import slugify
+from django.http import Http404
 
 from .models import Post
 from .forms import CreatePostForm
@@ -25,8 +27,8 @@ class PostListView(ListView):
         queryset = queryset.filter(status=Post.StatusType.PUBLISHED)
 
         return queryset.order_by("-created_at", "-pk")
-    
-class MyPostListView(ListView):
+
+class MyPostListView(LoginRequiredMixin, ListView):
     model = Post
     template_name='community/list.html'
     context_object_name='posts'
@@ -36,9 +38,9 @@ class MyPostListView(ListView):
         queryset = super().get_queryset().select_related("author", "game")
 
         queryset = queryset.filter(author=self.request.user)
-        
+
         return queryset.order_by("status", "-created_at", "-pk")
-    
+
 class PostDetailView(DetailView):
     model = Post
     template_name='community/detail.html'
@@ -46,6 +48,9 @@ class PostDetailView(DetailView):
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related("author", "game").prefetch_related("tags")
+
+        if self.request.user.is_staff:
+            return queryset
 
         if self.request.user.is_authenticated:
             queryset = queryset.filter(
@@ -58,6 +63,18 @@ class PostDetailView(DetailView):
             )
 
         return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        context['is_draft'] = self.object.status == Post.StatusType.DRAFT
+        context['is_published'] = self.object.status == Post.StatusType.PUBLISHED
+        context['can_manage_post'] = (
+            self.request.user.is_authenticated
+            and (self.request.user.is_staff or self.object.author_id == self.request.user.pk)
+        )
+
+        return context
 
 #* =============== POST CRUD ====================
 
@@ -73,7 +90,84 @@ class PostCreateView(LoginRequiredMixin, FormView):
 
         self.post.save()
         form.save_m2m()
-            
+
         return super().form_valid(form)
     def get_success_url(self):
         return reverse_lazy("community:detail", kwargs={"pk": self.post.pk})
+
+class PostUpdateView(LoginRequiredMixin, UpdateView):
+    model = Post
+    template_name='community/create_post.html'
+    form_class = CreatePostForm
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_staff:
+            queryset = queryset.filter(author=self.request.user)
+        return queryset
+
+    def get_success_url(self):
+        return reverse_lazy("community:detail", kwargs={"pk": self.object.pk})
+
+class PostDeleteView(LoginRequiredMixin, DeleteView):
+    model = Post
+    template_name='confirm_delete.html'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_staff:
+            queryset = queryset.filter(author=self.request.user)
+        return queryset
+
+    def get_success_url(self):
+        return reverse_lazy("community:my-posts")
+
+class PostPublishView(LoginRequiredMixin, View):
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        queryset = Post.objects.select_for_update()
+        if not request.user.is_staff:
+            queryset = queryset.filter(author=request.user)
+        post = get_object_or_404(
+            queryset, pk=self.kwargs['pk'],
+        )
+        if post.status == Post.StatusType.PUBLISHED:
+            messages.info(
+                request,
+                "Post jest już opublikowany."
+            )
+            return redirect("community:detail", pk=self.kwargs['pk'])
+
+        post.status = Post.StatusType.PUBLISHED
+        post.save(update_fields=['status', 'updated_at'])
+        messages.success(
+            request,
+            "Post został opublikowany."
+        )
+        return redirect("community:detail", pk=self.kwargs['pk'])
+
+class PostUnPublishView(LoginRequiredMixin, View):
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        queryset = Post.objects.select_for_update()
+        if not request.user.is_staff:
+            queryset = queryset.filter(author=request.user)
+        post = get_object_or_404(
+            queryset, pk=self.kwargs['pk'],
+        )
+        if post.status == Post.StatusType.DRAFT:
+            messages.info(
+                request,
+                "Post jest już szkicem."
+            )
+            return redirect("community:detail", pk=self.kwargs['pk'])
+
+        post.status = Post.StatusType.DRAFT
+        post.save(update_fields=['status', 'updated_at'])
+        messages.success(
+            request,
+            "Publikacja została cofnięta. Post zapisano jako szkic."
+        )
+        return redirect("community:detail", pk=self.kwargs['pk'])

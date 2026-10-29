@@ -7,5 +7,9 @@ urlpatterns = [
     path('', views.PostListView.as_view(), name='list'),
     path('my/', views.MyPostListView.as_view(), name='my-posts'),
     path('<int:pk>/', views.PostDetailView.as_view(), name='detail'),
+    path('<int:pk>/edit/', views.PostUpdateView.as_view(), name='update-post'),
+    path('<int:pk>/delete/', views.PostDeleteView.as_view(), name='delete-post'),
+    path('<int:pk>/publish/', views.PostPublishView.as_view(), name='publish-post'),
+    path('<int:pk>/unpublish/', views.PostUnPublishView.as_view(), name='unpublish-post'),
     path('create/', views.PostCreateView.as_view(), name='create-post'),
 ]

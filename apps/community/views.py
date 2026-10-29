@@ -12,7 +12,8 @@ from uuid import uuid4
 from django.utils.text import slugify
 from django.http import Http404
 
-from .models import Post
+from apps.games.models import Game
+from .models import Post, Tag
 from .forms import CreatePostForm
 
 class PostListView(ListView):
@@ -21,12 +22,36 @@ class PostListView(ListView):
     context_object_name='posts'
     paginate_by=15
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
+        game = self.request.GET.get("game", "").strip()
+        tags = self.request.GET.getlist("tags")
+        context['q_value'] = query
+        context['game_value'] = game
+        context['tags_value'] = tags
+        context['games'] = Game.objects.filter(posts__status=Post.StatusType.PUBLISHED).distinct().order_by("title", "pk")
+        context['tags'] = Tag.objects.filter(posts__status=Post.StatusType.PUBLISHED).distinct().order_by("name", "pk")
+        context['has_filters'] = bool(query or game or tags)
+        context['has_game_or_tag_filter'] = bool(game or tags)
+        return context
+
     def get_queryset(self):
         queryset = super().get_queryset().select_related("author", "game")
-
         queryset = queryset.filter(status=Post.StatusType.PUBLISHED)
 
-        return queryset.order_by("-created_at", "-pk")
+        title_q = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
+        game_q = self.request.GET.get("game", "").strip()
+        tags_q = self.request.GET.getlist("tags")
+
+        if title_q:
+            queryset = queryset.filter(title__icontains=title_q)
+        if game_q:
+            queryset = queryset.filter(game__slug=game_q)
+        if tags_q:
+            queryset = queryset.filter(tags__slug__in=tags_q)
+
+        return queryset.order_by("-created_at", "-pk").distinct()
 
 class MyPostListView(LoginRequiredMixin, ListView):
     model = Post
@@ -35,12 +60,36 @@ class MyPostListView(LoginRequiredMixin, ListView):
     paginate_by=15
     extra_context = {"is_my_posts": True}
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
+        game = self.request.GET.get("game", "").strip()
+        tags = self.request.GET.getlist("tags")
+        context['q_value'] = query
+        context['game_value'] = game
+        context['tags_value'] = tags
+        context['games'] = Game.objects.filter(posts__author=self.request.user).distinct().order_by("title", "pk")
+        context['tags'] = Tag.objects.filter(posts__author=self.request.user).distinct().order_by("name", "pk")
+        context['has_filters'] = bool(query or game or tags)
+        context['has_game_or_tag_filter'] = bool(game or tags)
+        return context
+
     def get_queryset(self):
         queryset = super().get_queryset().select_related("author", "game")
 
         queryset = queryset.filter(author=self.request.user)
 
-        return queryset.order_by("status", "-created_at", "-pk")
+        query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
+        game = self.request.GET.get("game", "").strip()
+        tags = self.request.GET.getlist("tags")
+        if query:
+            queryset = queryset.filter(title__icontains=query)
+        if game:
+            queryset = queryset.filter(game__slug=game)
+        if tags:
+            queryset = queryset.filter(tags__slug__in=tags)
+
+        return queryset.order_by("status", "-created_at", "-pk").distinct()
 
 class PostDetailView(DetailView):
     model = Post

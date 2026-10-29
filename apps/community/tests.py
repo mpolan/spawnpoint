@@ -50,15 +50,104 @@ class PostListViewTests(TestCase):
             for index in range(16)
         ])
         Post.objects.all().update(created_at=timezone.now())
-        response = self.client.get(reverse("community:list"), {"q": "test"})
+        response = self.client.get(reverse("community:list"), {"q": "Wpis"})
         self.assertEqual(len(response.context["posts"]), 15)
         self.assertEqual(response.context["posts"][0].pk, posts[-1].pk)
         self.assertContains(response, "Strona 1 z 2")
-        self.assertContains(response, "q=test&amp;page=2")
+        self.assertContains(response, "q=Wpis&amp;page=2")
         second = self.client.get(reverse("community:list"), {"page": 2})
         self.assertEqual([post.pk for post in second.context["posts"]], [posts[0].pk])
         self.assertContains(second, "Poprzednia")
         self.assertNotContains(second, "Następna")
+
+    def test_search_matches_only_published_titles_and_trims_query(self):
+        matching = Post.objects.create(title="Portal wieczorem", body="Treść", post_type="DI", status="PU")
+        Post.objects.create(title="Inny wpis", body="portal tylko w treści", post_type="DI", status="PU")
+        Post.objects.create(title="Portal szkic", body="Ukryty wpis", post_type="DI")
+        response = self.client.get(reverse("community:list"), {"q": "  pOrTaL  "})
+        self.assertEqual(list(response.context["posts"]), [matching])
+        self.assertEqual(response.context["q_value"], "pOrTaL")
+        self.assertContains(response, 'value="pOrTaL"')
+        self.assertContains(response, "Wyczyść")
+
+    def test_search_has_separate_empty_state(self):
+        response = self.client.get(reverse("community:list"), {"q": "Brak wyników"})
+        self.assertContains(response, "Nie znaleziono postów o podanym tytule.")
+        self.assertNotContains(response, "Nie ma jeszcze opublikowanych postów.")
+        response = self.client.get(reverse("community:list"), {"q": "   "})
+        self.assertContains(response, "Nie ma jeszcze opublikowanych postów.")
+
+
+class PostFilterTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user(username="filter-owner")
+        cls.other = get_user_model().objects.create_user(username="filter-other")
+        cls.game = Game.objects.create(title="Pierwsza gra", slug="filter-game")
+        cls.second_game = Game.objects.create(title="Druga gra", slug="second-filter-game")
+        cls.private_game = Game.objects.create(title="Gra prywatnego szkicu", slug="secret-filter-game")
+        cls.coop = Tag.objects.create(name="Wspólna gra", slug="filter-coop")
+        cls.guide = Tag.objects.create(name="Wskazówki", slug="filter-guide")
+        cls.private_tag = Tag.objects.create(name="Prywatny tag", slug="secret-filter-tag")
+        cls.first = Post.objects.create(author=cls.owner, game=cls.game, title="Portal wspólne sesje", body="Treść", post_type="DI", status="PU")
+        cls.first.tags.add(cls.coop, cls.guide)
+        cls.second = Post.objects.create(author=cls.other, game=cls.second_game, title="Portal pytania", body="Treść", post_type="QE", status="PU")
+        cls.second.tags.add(cls.guide)
+        cls.draft = Post.objects.create(author=cls.owner, game=cls.game, title="Portal własny szkic", body="Treść", post_type="DI")
+        cls.draft.tags.add(cls.coop)
+        cls.secret = Post.objects.create(author=cls.other, game=cls.private_game, title="Portal cudzy szkic", body="Treść", post_type="DI")
+        cls.secret.tags.add(cls.private_tag)
+        cls.no_game = Post.objects.create(author=cls.owner, title="Bez gry", body="Treść", post_type="DI", status="PU")
+        cls.no_game.tags.add(cls.guide)
+
+    def test_title_game_and_multiple_tags_combine_without_duplicates(self):
+        response = self.client.get(reverse("community:list"), {
+            "title": "  pOrTaL  ", "game": self.game.slug, "tags": [self.coop.slug, self.guide.slug],
+        })
+        self.assertEqual(list(response.context["posts"]), [self.first])
+        self.assertEqual(response.context["q_value"], "pOrTaL")
+        self.assertContains(response, f'value="{self.game.slug}" selected')
+        for tag in (self.coop, self.guide):
+            self.assertContains(response, f'value="{tag.slug}" selected')
+
+    def test_game_and_tags_work_independently(self):
+        response = self.client.get(reverse("community:list"), {"game": self.game.slug})
+        self.assertEqual(list(response.context["posts"]), [self.first])
+        response = self.client.get(reverse("community:list"), {"tags": [self.coop.slug, self.guide.slug]})
+        self.assertSetEqual(set(response.context["posts"]), {self.first, self.second, self.no_game})
+
+    def test_choices_do_not_expose_other_users_draft_metadata(self):
+        response = self.client.get(reverse("community:list"))
+        self.assertNotIn(self.private_game, response.context["games"])
+        self.assertNotIn(self.private_tag, response.context["tags"])
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("community:my-posts"), {"game": self.game.slug, "tags": [self.coop.slug]})
+        self.assertSetEqual(set(response.context["posts"]), {self.first, self.draft})
+        self.assertNotIn(self.second_game, response.context["games"])
+
+    def test_unknown_filter_values_return_no_results(self):
+        for field, value in (("game", "unknown-game"), ("tags", ["unknown-tag"])):
+            with self.subTest(field=field):
+                response = self.client.get(reverse("community:list"), {field: value})
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(response.context["posts"])
+                self.assertContains(response, "Nie znaleziono postów spełniających wybrane kryteria.")
+                self.assertContains(response, "Wyczyść")
+
+    def test_pagination_preserves_game_and_all_selected_tags(self):
+        posts = Post.objects.bulk_create([
+            Post(author=self.owner, game=self.game, title=f"Seria {index}", body="Treść", post_type="DI", status="PU")
+            for index in range(16)
+        ])
+        for post in posts:
+            post.tags.add(self.coop, self.guide)
+        params = {"title": "Seria", "game": self.game.slug, "tags": [self.coop.slug, self.guide.slug]}
+        response = self.client.get(reverse("community:list"), params)
+        self.assertEqual(len(response.context["posts"]), 15)
+        for parameter in ("title=Seria", f"game={self.game.slug}", f"tags={self.coop.slug}", f"tags={self.guide.slug}", "page=2"):
+            self.assertContains(response, parameter)
+        response = self.client.get(reverse("community:list"), {**params, "page": 2})
+        self.assertEqual(len(response.context["posts"]), 1)
 
 
 class PostDetailViewTests(TestCase):
@@ -234,6 +323,15 @@ class PostManagementTests(TestCase):
         response = self.client.get(reverse("community:my-posts"))
         self.assertContains(response, "Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.")
         self.assertNotContains(response, "Nie ma jeszcze opublikowanych postów.")
+
+    def test_my_posts_search_keeps_own_drafts_and_excludes_others(self):
+        matching = Post.objects.create(author=self.owner, title="Portal szkic", body="Treść", post_type="DI")
+        Post.objects.create(author=self.outsider, title="Portal obcy", body="Treść", post_type="DI", status="PU")
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("community:my-posts"), {"q": "portal"})
+        self.assertEqual(list(response.context["posts"]), [matching])
+        self.assertContains(response, f'action="{reverse("community:my-posts")}"')
+        self.assertContains(response, 'value="portal"')
 
     def test_create_button_saves_draft_and_edit_keeps_save_changes(self):
         self.client.force_login(self.owner)

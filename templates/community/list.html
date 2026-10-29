@@ -14,6 +14,38 @@
       <p>Dyskusje, pytania, poradniki i wspólne szukanie ekipy.</p>
     {% endif %}
   </header>
+  <form class="surface surface-body mb-3" role="search" method="get" action="{% if is_my_posts %}{% url 'community:my-posts' %}{% else %}{% url 'community:list' %}{% endif %}">
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <label class="form-label" for="post-query">Tytuł posta</label>
+        <input class="form-control" type="search" id="post-query" name="title" value="{{ q_value }}" placeholder="Wpisz tytuł posta" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="post-game">Gra</label>
+        <select class="form-select" id="post-game" name="game">
+          <option value="">Wszystkie gry</option>
+          {% for game in games %}
+            <option value="{{ game.slug }}"{% if game.slug == game_value %} selected{% endif %}>{{ game.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="post-tags">Tagi</label>
+        <div class="small quiet mb-1" id="post-tags-help">Możesz wybrać kilka tagów. Wpis musi mieć co najmniej jeden z nich. Na komputerze użyj Ctrl lub Cmd, aby zaznaczyć kilka.</div>
+        <select class="form-select" id="post-tags" name="tags" multiple size="4" aria-describedby="post-tags-help">
+          {% for tag in tags %}
+            <option value="{{ tag.slug }}"{% if tag.slug in tags_value %} selected{% endif %}>{{ tag.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-accent" type="submit">Szukaj</button>
+      {% if has_filters %}
+        <a class="btn btn-outline-light" href="{% if is_my_posts %}{% url 'community:my-posts' %}{% else %}{% url 'community:list' %}{% endif %}">Wyczyść</a>
+      {% endif %}
+    </div>
+  </form>
   {% if user.is_authenticated %}
     <a href="{% url 'community:create-post' %}">Utwórz posta</a>
     {% if is_my_posts %}
@@ -54,7 +86,7 @@
         <p class="text-break mb-0">{{ post.body|truncatechars:400|linebreaksbr }}</p>
       </article>
     {% empty %}
-      <p class="surface surface-body quiet mb-0">{% if is_my_posts %}Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.{% else %}Nie ma jeszcze opublikowanych postów.{% endif %}</p>
+      <p class="surface surface-body quiet mb-0">{% if has_game_or_tag_filter %}Nie znaleziono postów spełniających wybrane kryteria.{% elif q_value %}Nie znaleziono postów o podanym tytule.{% elif is_my_posts %}Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.{% else %}Nie ma jeszcze opublikowanych postów.{% endif %}</p>
     {% endfor %}
   </div>
 

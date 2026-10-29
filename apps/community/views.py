@@ -20,3 +20,18 @@ class PostListView(ListView):
         queryset = super().get_queryset().select_related("author", "game")
         queryset = queryset.filter(status=Post.StatusType.PUBLISHED)
         return queryset.order_by("-created_at", "-pk")
+
+class PostDetailView(DetailView):
+    model = Post
+    template_name='community/detail.html'
+    context_object_name='post'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        queryset = queryset.filter(
+            status=Post.StatusType.PUBLISHED
+        ).select_related(
+            "author", "game"
+        ).prefetch_related("tags")
+
+        return queryset

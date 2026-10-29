@@ -5,4 +5,5 @@ app_name = 'community'
 
 urlpatterns = [
     path('', views.PostListView.as_view(), name='list'),
+    path('<int:pk>/', views.PostDetailView.as_view(), name='detail'),
 ]

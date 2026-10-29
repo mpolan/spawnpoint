@@ -57,6 +57,53 @@ class PostListViewTests(TestCase):
         self.assertNotContains(second, "Następna")
 
 
+class PostDetailViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.author = get_user_model().objects.create_user(username="detail-author")
+        cls.game = Game.objects.create(title="Gra posta", slug="detail-game")
+        cls.post = Post.objects.create(
+            author=cls.author, game=cls.game, title="Wybrany post",
+            body="Początek\n\n" + "Długa treść. " * 50 + '\n<script>alert("test")</script>\nKoniec wpisu.',
+            post_type="GU", status="PU",
+        )
+        cls.tag = Tag.objects.create(name="Porady", slug="porady")
+        cls.post.tags.add(cls.tag)
+        cls.other = Post.objects.create(title="Inny post", body="Inna treść", post_type="DI", status="PU")
+        cls.draft = Post.objects.create(author=cls.author, title="Tajny szkic", body="Ukryta treść", post_type="DI")
+
+    def test_published_post_is_selected_by_pk_with_full_escaped_content(self):
+        response = self.client.get(reverse("community:detail", args=[self.post.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "community/detail.html")
+        self.assertEqual(response.context["post"], self.post)
+        for text in ("Wybrany post", "Poradnik", "Gra posta", "Porady", "Koniec wpisu.", "&lt;script&gt;"):
+            self.assertContains(response, text)
+        self.assertNotContains(response, "Inna treść")
+        self.assertNotContains(response, '<script>alert("test")</script>')
+        self.assertContains(response, reverse("accounts:detail", args=[self.author.username]))
+        self.assertContains(response, reverse("games:detail", args=[self.game.slug]))
+
+    def test_post_without_author_game_or_tags(self):
+        response = self.client.get(reverse("community:detail", args=[self.other.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Usunięty użytkownik")
+        self.assertContains(response, "Inna treść")
+
+    def test_draft_is_not_public_even_to_logged_in_author(self):
+        url = reverse("community:detail", args=[self.draft.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.author)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_missing_post_returns_404(self):
+        self.assertEqual(self.client.get(reverse("community:detail", args=[999999])).status_code, 404)
+
+    def test_list_titles_link_to_details(self):
+        response = self.client.get(reverse("community:list"))
+        self.assertContains(response, f'<a href="{reverse("community:detail", args=[self.post.pk])}">{self.post.title}</a>', html=True)
+
+
 class CommunityModelTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ post.title }} | Społeczność{% endblock %}
+
+{% block content %}
+  <article class="surface surface-body">
+    <header class="mb-4">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="status-label">{{ post.get_post_type_display }}</span>
+        {% if post.game %}
+          <a class="small text-break" href="{% url 'games:detail' post.game.slug %}">{{ post.game.title }}</a>
+        {% endif %}
+      </div>
+      <h1 class="h2 text-break mb-3">{{ post.title }}</h1>
+      <div class="d-flex flex-wrap gap-2 small quiet">
+        <span>
+          {% if post.author %}
+            <a href="{% url 'accounts:detail' post.author.username %}">{{ post.author.get_display_name }}</a>
+          {% else %}
+            Usunięty użytkownik
+          {% endif %}
+        </span>
+        <time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|date:'d.m.Y, H:i' }}</time>
+      </div>
+      {% if post.tags.all %}
+        <ul class="tag-list mt-3 mb-0" aria-label="Tagi posta">
+          {% for tag in post.tags.all %}<li>{{ tag.name }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </header>
+    <div class="text-break">{{ post.body|linebreaks }}</div>
+  </article>
+  <a class="d-inline-block mt-3" href="{% url 'community:list' %}">&laquo; Wróć do społeczności</a>
+{% endblock %}

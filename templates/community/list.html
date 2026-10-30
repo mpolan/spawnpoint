@@ -1,4 +1,13 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/community.css' %}" />
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/community-tags.js' %}" defer></script>
+{% endblock %}
 
 {% block title %}
   {% if is_my_posts %}Moje posty{% else %}Społeczność{% endif %}
@@ -14,7 +23,7 @@
       <p>Dyskusje, pytania, poradniki i wspólne szukanie ekipy.</p>
     {% endif %}
   </header>
-  <form class="surface surface-body mb-3" role="search" method="get" action="{% if is_my_posts %}{% url 'community:my-posts' %}{% else %}{% url 'community:list' %}{% endif %}">
+  <form class="surface surface-body catalog-filters mb-3" role="search" method="get" action="{% if is_my_posts %}{% url 'community:my-posts' %}{% else %}{% url 'community:list' %}{% endif %}">
     <div class="row g-3 mb-3">
       <div class="col-md-6">
         <label class="form-label" for="post-query">Tytuł lub treść posta</label>
@@ -38,14 +47,31 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-12">
-        <label class="form-label" for="post-tags">Tagi</label>
-        <div class="small quiet mb-1" id="post-tags-help">Możesz wybrać kilka tagów. Wpis musi mieć co najmniej jeden z nich. Na komputerze użyj Ctrl lub Cmd, aby zaznaczyć kilka.</div>
-        <select class="form-select" id="post-tags" name="tags" multiple size="4" aria-describedby="post-tags-help">
-          {% for tag in tags %}
-            <option value="{{ tag.slug }}"{% if tag.slug in tags_value %} selected{% endif %}>{{ tag.name }}</option>
-          {% endfor %}
-        </select>
+      <div class="col-md-6">
+        <details class="community-tags" data-tag-filter>
+          <summary class="community-tags-heading">
+            <span>Tagi postów</span>
+            <span class="community-tags-count" data-tag-count hidden aria-live="polite"></span>
+            <svg class="community-tags-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <fieldset class="community-tags-options" aria-describedby="post-tags-help">
+            <legend class="visually-hidden">Wybierz tagi postów</legend>
+            {% for tag in tags %}
+              <label class="community-tag-option" data-tag-option>
+                <input type="checkbox" name="tags" value="{{ tag.slug }}"{% if tag.slug in tags_value %} checked{% endif %} />
+                <span>{{ tag.name }}</span>
+              </label>
+            {% empty %}
+              <p class="small quiet mb-0">Brak dostępnych tagów.</p>
+            {% endfor %}
+          </fieldset>
+          <p class="community-tags-empty small quiet" data-tag-empty role="status" hidden>Nie znaleziono tagów.</p>
+          <div class="community-tags-search" data-tag-search-wrapper hidden>
+            <label class="visually-hidden" for="post-tag-search">Wyszukaj tagi</label>
+            <input class="form-control" id="post-tag-search" type="search" placeholder="Wyszukaj tagi" autocomplete="off" data-tag-search />
+          </div>
+        </details>
+        <p class="small quiet mt-2 mb-0" id="post-tags-help">Wybierz dowolną liczbę tagów. Wpis musi mieć co najmniej jeden z nich.</p>
       </div>
     </div>
     <div class="d-flex flex-wrap gap-2">

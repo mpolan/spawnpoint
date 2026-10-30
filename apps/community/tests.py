@@ -108,7 +108,7 @@ class PostFilterTests(TestCase):
         self.assertEqual(response.context["q_value"], "pOrTaL")
         self.assertContains(response, f'value="{self.game.slug}" selected')
         for tag in (self.coop, self.guide):
-            self.assertContains(response, f'value="{tag.slug}" selected')
+            self.assertContains(response, f'value="{tag.slug}" checked')
 
     def test_game_and_tags_work_independently(self):
         response = self.client.get(reverse("community:list"), {"game": self.game.slug})

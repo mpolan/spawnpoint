@@ -34,6 +34,8 @@
           {% endfor %}
         </ul>
       {% endif %}
+      <p>Likes: {{ likes_count }}</p>
+      <p>Dislikes: {{ dislikes_count }}</p>
     </header>
     <div class="text-break">{{ post.body|linebreaks }}</div>
     {% with media=post.post_media.all %}
@@ -44,7 +46,16 @@
               <div class="col-12 col-md-6">
                 <figure class="mb-0">
                   <a href="{{ item.image.url }}">
-                    <img class="img-fluid rounded w-100" src="{{ item.image.url }}" alt="{% if item.caption %}{{ item.caption }}{% else %}Zdjęcie posta {{ forloop.counter }}{% endif %}" loading="lazy" decoding="async" style="max-height: 28rem; object-fit: contain;" />
+                    <img class="img-fluid rounded w-100"
+                      src="{{ item.image.url }}"
+                      alt="{% if item.caption %}
+                        {{ item.caption }}
+                      {% else %}
+                        Zdjęcie posta {{ forloop.counter }}
+                      {% endif %}"
+                      loading="lazy"
+                      decoding="async"
+                      style="max-height: 28rem; object-fit: contain;" />
                   </a>
                   {% if item.caption %}
                     <figcaption class="small quiet text-break mt-2">{{ item.caption }}</figcaption>
@@ -74,6 +85,35 @@
       <a class="btn btn-outline-danger ms-sm-auto" href="{% url 'community:delete-post' post.pk %}">Usuń post</a>
     </nav>
   {% endif %}
+  <section id='reactions'>
+    <form action="{% url 'community:react-post' post.pk %}" method="post">
+      {% csrf_token %}
+      <button type="submit"
+        name="reaction_type"
+        value="LI"
+        class="btn {% if user_reaction == 'LI' %}
+          btn-success
+        {% else %}
+          btn-outline-success
+        {% endif %}">
+        👍 {{ likes_count }}
+      </button>
+    </form>
+
+    <form action="{% url 'community:react-post' post.pk %}" method="post">
+      {% csrf_token %}
+      <button type="submit"
+        name="reaction_type"
+        value="DI"
+        class="btn {% if user_reaction == 'DI' %}
+          btn-danger
+        {% else %}
+          btn-outline-danger
+        {% endif %}">
+        👎 {{ dislikes_count }}
+      </button>
+    </form>
+  </section>
   <section class="mt-4" aria-labelledby="comments-heading" id="comments">
     <h2 class="h4 mb-3" id="comments-heading">Komentarze</h2>
     <div class="d-grid gap-3">

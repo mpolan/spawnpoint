@@ -1,19 +1,14 @@
-from typing import Any
 from django.urls import reverse_lazy, reverse
 from django.shortcuts import redirect, get_object_or_404, render
 from django.views import View
-from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, CreateView
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView
 from django.contrib import messages
-from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.db import transaction
-from uuid import uuid4
-from django.utils.text import slugify
-from django.http import Http404
-
+from django.http import HttpResponseBadRequest
 from apps.games.models import Game
-from .models import Post, Tag, Comment
+from .models import Post, Tag, Comment, PostReaction
 from .forms import CreatePostForm, CommentForm, PostMediaFormSet
 
 class PostListView(ListView):
@@ -147,10 +142,22 @@ class PostDetailView(DetailView):
             self.request.user.is_authenticated
             and (self.request.user.is_staff or self.object.author_id == self.request.user.pk)
         )
-
+        #? === comments === 
         context['comments'] = Comment.objects.filter(post=self.object).select_related("author")
         context['form'] = CommentForm()
+        #? === reactions ===
+        reactions = PostReaction.objects.filter(post=self.object).aggregate(
+            likes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.LIKE)),
+            dislikes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.DISLIKE))
+        )
+        context.update(reactions)
+        if self.request.user.is_authenticated:
+            user_reaction = PostReaction.objects.filter(
+                post=self.object, 
+                user=self.request.user
+            ).values_list("reaction_type", flat=True).first()
 
+            context['user_reaction'] = user_reaction
         return context
 
 #* =============== POST CRUD ====================
@@ -375,3 +382,35 @@ class CommentDeleteView(LoginRequiredMixin, DeleteView):
 
     def get_success_url(self):
         return reverse("community:detail", kwargs={"pk": self.object.post_id})
+
+#* =============== POST REACTIONS ====================
+
+class PostReactionView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            reaction = request.POST.get("reaction_type", "")
+            if reaction not in PostReaction.ReactionType.values:
+                return HttpResponseBadRequest("Niepoprawny typ reakcji")
+            
+            post = get_object_or_404(
+                Post.objects.select_for_update(of=("self",)), 
+                pk=self.kwargs['pk'], 
+                status=Post.StatusType.PUBLISHED
+            )
+            post_reaction = PostReaction.objects.filter(user=self.request.user, post=post).first()
+
+            if post_reaction is None:
+                PostReaction.objects.create(
+                    post=post,
+                    user=self.request.user,
+                    reaction_type=reaction,
+                )
+            elif post_reaction.reaction_type == reaction:
+                post_reaction.delete()
+            else:
+                post_reaction.reaction_type = reaction
+                post_reaction.save(update_fields=["reaction_type"])
+
+        return redirect(
+            reverse("community:detail", kwargs={"pk": post.pk}) + "#reactions"
+        )

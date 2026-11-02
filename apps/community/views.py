@@ -14,7 +14,7 @@ from django.http import Http404
 
 from apps.games.models import Game
 from .models import Post, Tag, Comment
-from .forms import CreatePostForm, CommentForm
+from .forms import CreatePostForm, CommentForm, PostMediaFormSet
 
 class PostListView(ListView):
     model = Post
@@ -159,14 +159,36 @@ class PostCreateView(LoginRequiredMixin, FormView):
     template_name='community/create_post.html'
     form_class = CreatePostForm
 
+    def get_media_formset(self):
+        if not hasattr(self, "media_formset"):
+            if self.request.method == "POST":
+                self.media_formset = PostMediaFormSet(data=self.request.POST, files=self.request.FILES)
+            else:
+                self.media_formset = PostMediaFormSet()
+        return self.media_formset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['media_formset'] = self.get_media_formset()
+        return context
+
     def form_valid(self, form):
-        self.post = form.save(commit=False)
+        media_formset = self.get_media_formset()
 
-        self.post.author = self.request.user
-        self.post.status = Post.StatusType.DRAFT
+        if not media_formset.is_valid():
+            return self.form_invalid(form)
+        
+        with transaction.atomic():
+            self.post = form.save(commit=False)
 
-        self.post.save()
-        form.save_m2m()
+            self.post.author = self.request.user
+            self.post.status = Post.StatusType.DRAFT
+
+            self.post.save()
+            form.save_m2m()
+
+            media_formset.instance = self.post
+            media_formset.save()
 
         return super().form_valid(form)
     def get_success_url(self):
@@ -177,6 +199,33 @@ class PostUpdateView(LoginRequiredMixin, UpdateView):
     template_name='community/create_post.html'
     form_class = CreatePostForm
 
+    def get_media_formset(self):
+        if not hasattr(self, "media_formset"):
+            if self.request.method == "POST":
+                self.media_formset = PostMediaFormSet(data=self.request.POST, files=self.request.FILES, instance=self.object)
+            else:
+                self.media_formset = PostMediaFormSet(instance=self.object)
+        return self.media_formset
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['media_formset'] = self.get_media_formset()
+        return context
+
+    def form_valid(self, form):
+        media_formset = self.get_media_formset()
+        
+        if not media_formset.is_valid():
+            return self.form_invalid(form)
+
+        with transaction.atomic():
+            response = super().form_valid(form)
+
+            media_formset.instance = self.object
+            media_formset.save()
+
+        return response  
+    
     def get_queryset(self):
         queryset = super().get_queryset()
         if not self.request.user.is_staff:

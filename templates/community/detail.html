@@ -36,6 +36,26 @@
       {% endif %}
     </header>
     <div class="text-break">{{ post.body|linebreaks }}</div>
+    {% with media=post.post_media.all %}
+      {% if media %}
+        <div class="row g-3 mt-3" aria-label="Zdjęcia posta">
+          {% for item in media %}
+            {% if item.image %}
+              <div class="col-12 col-md-6">
+                <figure class="mb-0">
+                  <a href="{{ item.image.url }}">
+                    <img class="img-fluid rounded w-100" src="{{ item.image.url }}" alt="{% if item.caption %}{{ item.caption }}{% else %}Zdjęcie posta {{ forloop.counter }}{% endif %}" loading="lazy" decoding="async" style="max-height: 28rem; object-fit: contain;" />
+                  </a>
+                  {% if item.caption %}
+                    <figcaption class="small quiet text-break mt-2">{{ item.caption }}</figcaption>
+                  {% endif %}
+                </figure>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
   </article>
   {% if can_manage_post %}
     <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Zarządzanie postem">
@@ -82,9 +102,14 @@
 
     {% if is_published %}
       {% if user.is_authenticated %}
-        <form class="surface surface-body mt-3" method="post" action="{% url 'community:add-comment' post.pk %}">
+        <form enctype="multipart/form-data" class="surface surface-body mt-3" method="post" action="{% url 'community:add-comment' post.pk %}">
           {% csrf_token %}
-          {% include "includes/form_fields.html" %}
+          {% include 'includes/form_fields.html' %}
+          {{ media_formset.management_form }}
+
+          {% for media_form in media_formset %}
+            {{ media_form.as_p }}
+          {% endfor %}
           <button class="btn btn-accent" type="submit">Dodaj komentarz</button>
         </form>
       {% else %}

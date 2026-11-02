@@ -1,16 +1,57 @@
 {% extends 'base.html' %}
 
-{% block title %}{% if object %}Edytuj post{% else %}Utwórz post{% endif %}{% endblock %}
+{% block title %}
+  {% if object %}
+    Edytuj post
+  {% else %}
+    Utwórz post
+  {% endif %}
+{% endblock %}
 
 {% block content %}
   <section class="surface surface-body form-panel">
-    <header class="page-heading"><h1>{% if object %}Edytuj post{% else %}Utwórz post{% endif %}</h1></header>
-    <form action="{% if object %}{% url 'community:update-post' object.pk %}{% else %}{% url 'community:create-post' %}{% endif %}" method="post">
+    <header class="page-heading">
+      <h1>
+        {% if object %}
+          Edytuj post
+        {% else %}
+          Utwórz post
+        {% endif %}
+      </h1>
+    </header>
+    <form enctype="multipart/form-data"
+      action="{% if object %}
+        {% url 'community:update-post' object.pk %}
+      {% else %}
+        {% url 'community:create-post' %}
+      {% endif %}"
+      method="post">
       {% csrf_token %}
-      {% include "includes/form_fields.html" %}
+      {% include 'includes/form_fields.html' %}
+      <h3>Zdjęcia posta</h3>
+
+      {{ media_formset.management_form }}
+      {{ media_formset.non_form_errors }}
+
+      {% for media_form in media_formset %}
+        {{ media_form.as_p }}
+      {% endfor %}
       <div class="form-actions">
-        <button class="btn btn-accent" type="submit">{% if object %}Zapisz zmiany{% else %}Zapisz szkic{% endif %}</button>
-        <a class="btn btn-outline-light" href="{% if object %}{% url 'community:detail' object.pk %}{% else %}{% url 'community:list' %}{% endif %}">Anuluj</a>
+        <button class="btn btn-accent" type="submit">
+          {% if object %}
+            Zapisz zmiany
+          {% else %}
+            Zapisz szkic
+          {% endif %}
+        </button>
+        <a class="btn btn-outline-light"
+          href="{% if object %}
+            {% url 'community:detail' object.pk %}
+          {% else %}
+            {% url 'community:list' %}
+          {% endif %}">
+          Anuluj
+        </a>
       </div>
     </form>
   </section>

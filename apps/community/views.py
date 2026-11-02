@@ -7,6 +7,8 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q, Count, F
 from django.db import transaction
 from django.http import HttpResponseBadRequest
+from django.utils import timezone
+
 from apps.games.models import Game
 from .models import Post, Tag, Comment, PostReaction
 from .forms import CreatePostForm, CommentForm, PostMediaFormSet
@@ -278,6 +280,8 @@ class PostUpdateView(LoginRequiredMixin, UpdateView):
             return self.form_invalid(form)
 
         with transaction.atomic():
+            if form.has_changed() or media_formset.has_changed():
+                form.instance.edited_at = timezone.now()
             response = super().form_valid(form)
 
             media_formset.instance = self.object
@@ -430,6 +434,13 @@ class CommentUpdateView(LoginRequiredMixin, UpdateView):
         if not self.request.user.is_staff:
             queryset = queryset.filter(author=self.request.user)
         return queryset
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            if form.has_changed():
+                form.instance.edited_at = timezone.now()
+            
+        return super().form_valid(form)
 
     def get_success_url(self):
         return (

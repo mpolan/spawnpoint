@@ -26,6 +26,9 @@
           {% endif %}
         </span>
         <time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|date:'d.m.Y, H:i' }}</time>
+        {% if post.edited_at %}
+          <span>Edytowano <time datetime="{{ post.edited_at|date:'c' }}">{{ post.edited_at|date:'d.m.Y, H:i' }}</time></span>
+        {% endif %}
       </div>
       {% if post.tags.all %}
         <ul class="tag-list mt-3 mb-0" aria-label="Tagi posta">
@@ -155,6 +158,9 @@
               <span class="quiet">Usunięty użytkownik</span>
             {% endif %}
             <time class="quiet" datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:'d.m.Y, H:i' }}</time>
+            {% if comment.edited_at %}
+              <span class="quiet">Edytowano <time datetime="{{ comment.edited_at|date:'c' }}">{{ comment.edited_at|date:'d.m.Y, H:i' }}</time></span>
+            {% endif %}
           </header>
           <div class="text-break">{{ comment.body|linebreaksbr }}</div>
           {% if user.is_authenticated %}

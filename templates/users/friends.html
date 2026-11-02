@@ -8,7 +8,7 @@
     <p>Kontakty i zaproszenia do społeczności.</p>
   </header>
 
-  <section class="section-block">
+  <section class="section-block" id="friends">
     <h2 class="section-title">Twoi znajomi</h2>
     <ul class="collection-list">
       {% for friend in friends %}
@@ -43,7 +43,7 @@
     </ul>
   </section>
 
-  <section class="section-block">
+  <section class="section-block" id="received-requests">
     <h2 class="section-title">Otrzymane zaproszenia</h2>
     <ul class="collection-list">
       {% for received_request in received_requests %}
@@ -58,7 +58,7 @@
     </ul>
   </section>
 
-  <section class="section-block">
+  <section class="section-block" id="sent-requests">
     <h2 class="section-title">Wysłane zaproszenia</h2>
     <ul class="collection-list">
       {% for sent_request in sent_requests %}

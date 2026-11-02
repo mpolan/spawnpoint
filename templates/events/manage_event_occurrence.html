@@ -10,7 +10,7 @@
       {% include "includes/form_fields.html" %}
       <div class="form-actions">
         <button class="btn btn-accent" type="submit">Zapisz termin</button>
-        <a class="btn btn-outline-light" href="{% url 'events:detail' event_slug %}">Wróć do wydarzenia</a>
+        <a class="btn btn-outline-light" href="{% url 'events:detail' event_slug %}#{% if object %}occurrence-{{ object.pk }}{% else %}event-occurrences{% endif %}">Wróć do wydarzenia</a>
       </div>
     </form>
   </section>

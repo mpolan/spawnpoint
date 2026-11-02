@@ -211,7 +211,7 @@ class EventRegistrationView(LoginRequiredMixin, View):
                 )
                 messages.success(request, "Zapisano na wydarzenie.")
 
-        return redirect("events:detail", slug=event_slug)
+        return redirect(reverse_lazy("events:detail", kwargs={"slug": event_slug}) + f"#occurrence-{occurrence.pk}")
 
 class EventRegistrationCancelView(LoginRequiredMixin, View):
 
@@ -263,7 +263,7 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
                     "Pomyślnie wypisano się z wydarzenia."
                 )
 
-        return redirect("events:detail", slug=event.slug)
+        return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + f"#occurrence-{occurrence.pk}")
 
 class PublishEventView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -280,7 +280,7 @@ class PublishEventView(LoginRequiredMixin, View):
                     request,
                     "Wydarzenie jest już opublikowane."
                 )
-                return redirect("events:detail", slug=event.slug)
+                return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-management")
 
             occurrences = event.occurrences.filter(
                 status=EventOccurrence.StatusType.SCHEDULED,
@@ -292,7 +292,7 @@ class PublishEventView(LoginRequiredMixin, View):
                     request,
                     "Nie można opublikować wydarzenia bez przynajmniej jednego przyszłego, zaplanowanego terminu."
                 )
-                return redirect("events:detail", slug=event.slug)
+                return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-occurrences")
 
             event.status = Event.StatusType.PUBLISHED
             event.save(update_fields=['status', 'updated_at'])
@@ -300,7 +300,7 @@ class PublishEventView(LoginRequiredMixin, View):
                 request,
                 "Pomyślnie opublikowano wydarzenie."
             )
-            return redirect("events:detail", slug=event.slug)
+            return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-management")
 
 class UnPublishEventView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -317,7 +317,7 @@ class UnPublishEventView(LoginRequiredMixin, View):
                     request,
                     "Wydarzenie już nie jest opublikowane."
                 )
-                return redirect("events:detail", slug=event.slug)
+                return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-management")
 
             has_started_occurrence = event.occurrences.filter(
                 starts_at__lte=timezone.now()
@@ -334,7 +334,7 @@ class UnPublishEventView(LoginRequiredMixin, View):
                     "Nie można wycofać publikacji wydarzenia, "
                     "które już się rozpoczęło lub ma aktywnych uczestników."
                 )
-                return redirect("events:detail", slug=event.slug)
+                return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-management")
 
             event.status = Event.StatusType.DRAFT
             event.save(update_fields=['status', 'updated_at'])
@@ -342,7 +342,7 @@ class UnPublishEventView(LoginRequiredMixin, View):
                 request,
                 "Pomyślnie cofnięto publikację wydarzenia."
             )
-            return redirect("events:detail", slug=event.slug)
+            return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-management")
 
 ##* ================================ ORGANIZERS: ================================
 
@@ -508,8 +508,8 @@ class SendEventCoOrganizerRequestView(LoginRequiredMixin, View):
             messages.error(request, str(e)) 
 
         if not can_manage_coorganizers(request.user, event):
-            return redirect("events:coorganizer-dashboard")
-        return redirect("events:coorganizer-manage", slug=slug)
+            return redirect(reverse_lazy("events:coorganizer-dashboard") + "#coorganizer-sent")
+        return redirect(reverse_lazy("events:coorganizer-manage", kwargs={"slug": slug}) + "#coorganizer-pending")
 
 class EventCoOrganizerDashboardView(LoginRequiredMixin, ListView):
     model = EventCoOrganizer
@@ -567,7 +567,7 @@ class AcceptEventCoOrganizerView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
 
-        return redirect("events:coorganizer-dashboard")
+        return redirect(reverse_lazy("events:coorganizer-dashboard") + "#coorganizer-received")
     
 class DeclineEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -577,7 +577,7 @@ class DeclineEventCoOrganizerView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
 
-        return redirect("events:coorganizer-dashboard")
+        return redirect(reverse_lazy("events:coorganizer-dashboard") + "#coorganizer-received")
 
 class CancelEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -594,8 +594,8 @@ class CancelEventCoOrganizerView(LoginRequiredMixin, View):
             messages.error(request, str(e)) 
 
         if can_manage_coorganizers(request.user, invitation.event):
-            return redirect("events:coorganizer-manage", slug=slug)
-        return redirect("events:coorganizer-dashboard")
+            return redirect(reverse_lazy("events:coorganizer-manage", kwargs={"slug": slug}) + "#coorganizer-pending")
+        return redirect(reverse_lazy("events:coorganizer-dashboard") + "#coorganizer-sent")
 
 class RemoveEventCoOrganizerView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -611,15 +611,15 @@ class RemoveEventCoOrganizerView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e))
             if can_manage_coorganizers(request.user, invitation.event):
-                return redirect("events:coorganizer-manage", slug=slug)
-            return redirect("events:coorganizer-dashboard")
+                return redirect(reverse_lazy("events:coorganizer-manage", kwargs={"slug": slug}) + "#coorganizers")
+            return redirect(reverse_lazy("events:coorganizer-dashboard") + "#coorganizer-events")
 
         if is_resigning:
             messages.success(request, "Pomyślnie zrezygnowałeś")
-            return redirect("events:coorganizer-dashboard")
+            return redirect(reverse_lazy("events:coorganizer-dashboard") + "#coorganizer-events")
 
         messages.success(request, "Usunięto współorganizatora")
-        return redirect("events:coorganizer-manage", slug=slug)
+        return redirect(reverse_lazy("events:coorganizer-manage", kwargs={"slug": slug}) + "#coorganizers")
 
 class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -630,9 +630,9 @@ class SetEventCoOrganizerRoleView(LoginRequiredMixin, View):
         except EventCoOrganizerError as e:
             messages.error(request, str(e)) 
 
-            return redirect("events:coorganizer-dashboard")
+            return redirect(reverse_lazy("events:coorganizer-dashboard") + "#coorganizer-events")
 
-        return redirect("events:coorganizer-manage", slug=coorganizer.event.slug)
+        return redirect(reverse_lazy("events:coorganizer-manage", kwargs={"slug": coorganizer.event.slug}) + f"#coorganizer-{coorganizer.pk}")
     
 ##* ================================ EVENT OCCURENCE: ================================
 
@@ -672,7 +672,7 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
         return context
 
     def get_success_url(self):
-        return reverse_lazy("events:detail", kwargs={"slug": self.event.slug})
+        return reverse_lazy("events:detail", kwargs={"slug": self.event.slug}) + f"#occurrence-{self.object.pk}"
 
 class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
     model = EventOccurrence
@@ -718,7 +718,7 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
         return context
 
     def get_success_url(self):
-        return reverse_lazy("events:detail", kwargs={"slug": self.object.event.slug})
+        return reverse_lazy("events:detail", kwargs={"slug": self.object.event.slug}) + f"#occurrence-{self.object.pk}"
 
 class CancelEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -740,7 +740,7 @@ class CancelEventOccurrenceView(LoginRequiredMixin, View):
                 occurrence.status = EventOccurrence.StatusType.CANCELLED
                 occurrence.save(update_fields=["status"])
 
-            return redirect("events:detail", slug=occurrence.event.slug)
+            return redirect(reverse_lazy("events:detail", kwargs={"slug": occurrence.event.slug}) + f"#occurrence-{occurrence.pk}")
 
 class RestoreEventOccurrenceView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -765,7 +765,7 @@ class RestoreEventOccurrenceView(LoginRequiredMixin, View):
                 occurrence.status = EventOccurrence.StatusType.SCHEDULED
                 occurrence.save(update_fields=["status"])
 
-            return redirect("events:detail", slug=occurrence.event.slug)
+            return redirect(reverse_lazy("events:detail", kwargs={"slug": occurrence.event.slug}) + f"#occurrence-{occurrence.pk}")
 
 ##* ================================ MY EVENTS: ================================
 

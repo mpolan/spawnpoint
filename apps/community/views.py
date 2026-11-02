@@ -270,7 +270,7 @@ class PostPublishView(LoginRequiredMixin, View):
                 request,
                 "Post jest już opublikowany."
             )
-            return redirect("community:detail", pk=self.kwargs['pk'])
+            return redirect(reverse("community:detail", kwargs={"pk": self.kwargs["pk"]}) + "#post-management")
 
         post.status = Post.StatusType.PUBLISHED
         post.save(update_fields=['status', 'updated_at'])
@@ -278,7 +278,7 @@ class PostPublishView(LoginRequiredMixin, View):
             request,
             "Post został opublikowany."
         )
-        return redirect("community:detail", pk=self.kwargs['pk'])
+        return redirect(reverse("community:detail", kwargs={"pk": self.kwargs["pk"]}) + "#post-management")
 
 class PostUnPublishView(LoginRequiredMixin, View):
 
@@ -295,7 +295,7 @@ class PostUnPublishView(LoginRequiredMixin, View):
                 request,
                 "Post jest już szkicem."
             )
-            return redirect("community:detail", pk=self.kwargs['pk'])
+            return redirect(reverse("community:detail", kwargs={"pk": self.kwargs["pk"]}) + "#post-management")
 
         post.status = Post.StatusType.DRAFT
         post.save(update_fields=['status', 'updated_at'])
@@ -303,7 +303,7 @@ class PostUnPublishView(LoginRequiredMixin, View):
             request,
             "Publikacja została cofnięta. Post zapisano jako szkic."
         )
-        return redirect("community:detail", pk=self.kwargs['pk'])
+        return redirect(reverse("community:detail", kwargs={"pk": self.kwargs["pk"]}) + "#post-management")
 
 #* =============== POST COMMENTS ====================
 
@@ -381,7 +381,7 @@ class CommentDeleteView(LoginRequiredMixin, DeleteView):
         return queryset
 
     def get_success_url(self):
-        return reverse("community:detail", kwargs={"pk": self.object.post_id})
+        return reverse("community:detail", kwargs={"pk": self.object.post_id}) + "#comments"
 
 #* =============== POST REACTIONS ====================
 

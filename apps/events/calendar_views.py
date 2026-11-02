@@ -56,7 +56,7 @@ class EventCalendarFeedView(View):
             "url": reverse(
                 "events:detail",
                 kwargs={"slug": occurrence.event.slug},
-            ),
+            ) + f"#occurrence-{occurrence.pk}",
             "extendedProps": {
                 "category": occurrence.event.category,
                 "description": occurrence.event.description,

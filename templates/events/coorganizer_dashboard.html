@@ -9,7 +9,7 @@
     <a href="{% url 'events:list' %}">Wszystkie wydarzenia</a>
   </header>
 
-  <section class="section-block">
+  <section class="section-block" id="coorganizer-received">
     <h2 class="section-title">Otrzymane zaproszenia</h2>
     <div class="d-grid gap-2">
       {% for invitation in received_requests %}
@@ -26,7 +26,7 @@
     </div>
   </section>
 
-  <section class="section-block">
+  <section class="section-block" id="coorganizer-sent">
     <h2 class="section-title">Wysłane zaproszenia</h2>
     <div class="d-grid gap-2">
       {% for invitation in sent_requests %}
@@ -40,7 +40,7 @@
     </div>
   </section>
 
-  <section class="section-block">
+  <section class="section-block" id="coorganizer-events">
     <h2 class="section-title">Współorganizowane wydarzenia</h2>
     <div class="d-grid gap-2">
       {% for invitation in coorganizers %}

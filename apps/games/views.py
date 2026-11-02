@@ -144,13 +144,13 @@ class CreateRatingView(LoginRequiredMixin, FormView):
     form_class = CreateReviewForm
 
     def get(self, request, *args, **kwargs):
-        return redirect("games:detail", slug=self.kwargs["slug"])
+        return redirect(reverse_lazy("games:detail", kwargs={"slug": self.kwargs["slug"]}) + "#game-reviews")
 
     def form_valid(self, form):
         slug = self.kwargs['slug']        
         game = get_object_or_404(Game, slug=slug)
         
-        _, created = Review.objects.get_or_create(
+        self.review, created = Review.objects.get_or_create(
             game=game,
             user=self.request.user,
             defaults={
@@ -183,7 +183,7 @@ class CreateRatingView(LoginRequiredMixin, FormView):
 
     def get_success_url(self):
         slug = self.kwargs['slug']
-        return reverse_lazy("games:detail", kwargs={"slug": slug})
+        return reverse_lazy("games:detail", kwargs={"slug": slug}) + f"#review-{self.review.pk}"
 
 class UpdateRatingView(LoginRequiredMixin, UpdateView):
     model = Review
@@ -194,7 +194,7 @@ class UpdateRatingView(LoginRequiredMixin, UpdateView):
         return Review.objects.filter(user=self.request.user)
     
     def get_success_url(self):
-        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})
+        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug}) + f"#review-{self.object.pk}"
 
 class DeleteRatingView(LoginRequiredMixin, DeleteView):
     model = Review
@@ -204,7 +204,7 @@ class DeleteRatingView(LoginRequiredMixin, DeleteView):
         return Review.objects.filter(user=self.request.user)
 
     def get_success_url(self):
-        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug})
+        return reverse_lazy("games:detail", kwargs={"slug": self.object.game.slug}) + "#game-reviews"
 
 # =============== GAME FOLLOWING ===============
 
@@ -216,7 +216,7 @@ class FollowGameView(LoginRequiredMixin, View):
             user=request.user
         )
       
-        return redirect("games:detail", slug=game.slug)
+        return redirect(reverse_lazy("games:detail", kwargs={"slug": game.slug}) + "#game-follow")
     
 class UnFollowGameView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
@@ -224,4 +224,4 @@ class UnFollowGameView(LoginRequiredMixin, View):
         game_slug = game_follow.game.slug
         game_follow.delete()
       
-        return redirect("games:detail", slug=game_slug)
+        return redirect(reverse_lazy("games:detail", kwargs={"slug": game_slug}) + "#game-follow")

@@ -69,7 +69,7 @@
     {% endwith %}
   </article>
   {% if can_manage_post %}
-    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Zarządzanie postem">
+    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Zarządzanie postem" id="post-management">
       <a class="btn btn-outline-light" href="{% url 'community:update-post' post.pk %}">Edytuj post</a>
       {% if is_draft %}
         <form class="inline-form" action="{% url 'community:publish-post' post.pk %}" method="post">
@@ -142,7 +142,7 @@
 
     {% if is_published %}
       {% if user.is_authenticated %}
-        <form enctype="multipart/form-data" class="surface surface-body mt-3" method="post" action="{% url 'community:add-comment' post.pk %}">
+        <form enctype="multipart/form-data" class="surface surface-body mt-3" method="post" action="{% url 'community:add-comment' post.pk %}#comments">
           {% csrf_token %}
           {% include 'includes/form_fields.html' %}
           {{ media_formset.management_form }}

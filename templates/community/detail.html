@@ -51,6 +51,8 @@
                       alt="{% if item.caption %}
                         {{ item.caption }}
                       {% else %}
+                        
+                        
                         Zdjęcie posta {{ forloop.counter }}
                       {% endif %}"
                       loading="lazy"
@@ -85,35 +87,53 @@
       <a class="btn btn-outline-danger ms-sm-auto" href="{% url 'community:delete-post' post.pk %}">Usuń post</a>
     </nav>
   {% endif %}
-  <section id='reactions'>
-    <form action="{% url 'community:react-post' post.pk %}" method="post">
-      {% csrf_token %}
-      <button type="submit"
-        name="reaction_type"
-        value="LI"
-        class="btn {% if user_reaction == 'LI' %}
+  {% if is_published %}
+    <section id="reactions">
+      <form action="{% url 'community:react-post' post.pk %}" method="post">
+        {% csrf_token %}
+        <button type="submit"
+          name="reaction_type"
+          value="LI"
+          class="btn {% if user_reaction == 'LI' %}
+            
+            
           btn-success
-        {% else %}
-          btn-outline-success
-        {% endif %}">
-        👍 {{ likes_count }}
-      </button>
-    </form>
 
-    <form action="{% url 'community:react-post' post.pk %}" method="post">
-      {% csrf_token %}
-      <button type="submit"
-        name="reaction_type"
-        value="DI"
-        class="btn {% if user_reaction == 'DI' %}
+
+          {% else %}
+            
+            
+          btn-outline-success
+
+
+          {% endif %}">
+          👍 {{ likes_count }}
+        </button>
+      </form>
+
+      <form action="{% url 'community:react-post' post.pk %}" method="post">
+        {% csrf_token %}
+        <button type="submit"
+          name="reaction_type"
+          value="DI"
+          class="btn {% if user_reaction == 'DI' %}
+            
+            
           btn-danger
-        {% else %}
+
+
+          {% else %}
+            
+            
           btn-outline-danger
-        {% endif %}">
-        👎 {{ dislikes_count }}
-      </button>
-    </form>
-  </section>
+
+
+          {% endif %}">
+          👎 {{ dislikes_count }}
+        </button>
+      </form>
+    </section>
+  {% endif %}
   <section class="mt-4" aria-labelledby="comments-heading" id="comments">
     <h2 class="h4 mb-3" id="comments-heading">Komentarze</h2>
     <div class="d-grid gap-3">
@@ -142,14 +162,9 @@
 
     {% if is_published %}
       {% if user.is_authenticated %}
-        <form enctype="multipart/form-data" class="surface surface-body mt-3" method="post" action="{% url 'community:add-comment' post.pk %}#comments">
+        <form class="surface surface-body mt-3" method="post" action="{% url 'community:add-comment' post.pk %}#comments">
           {% csrf_token %}
           {% include 'includes/form_fields.html' %}
-          {{ media_formset.management_form }}
-
-          {% for media_form in media_formset %}
-            {{ media_form.as_p }}
-          {% endfor %}
           <button class="btn btn-accent" type="submit">Dodaj komentarz</button>
         </form>
       {% else %}

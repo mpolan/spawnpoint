@@ -28,7 +28,12 @@ class Post(models.Model):
     body = models.CharField(max_length=10000)
     post_type = models.CharField(choices=PostType.choices, max_length=2)
     status = models.CharField(choices=StatusType.choices, default=StatusType.DRAFT, max_length=2)
-    
+
+    edited_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -60,6 +65,11 @@ class Comment(models.Model):
     )
     body = models.CharField(max_length=500)
 
+    edited_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

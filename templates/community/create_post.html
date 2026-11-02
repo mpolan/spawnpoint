@@ -20,11 +20,7 @@
       </h1>
     </header>
     <form enctype="multipart/form-data"
-      action="{% if object %}
-        {% url 'community:update-post' object.pk %}
-      {% else %}
-        {% url 'community:create-post' %}
-      {% endif %}"
+      action="{% if object %}{% url 'community:update-post' object.pk %}{% else %}{% url 'community:create-post' %}{% endif %}"
       method="post">
       {% csrf_token %}
       {% include 'includes/form_fields.html' %}
@@ -45,11 +41,7 @@
           {% endif %}
         </button>
         <a class="btn btn-outline-light"
-          href="{% if object %}
-            {% url 'community:detail' object.pk %}
-          {% else %}
-            {% url 'community:list' %}
-          {% endif %}">
+          href="{% if object %}{% url 'community:detail' object.pk %}{% else %}{% url 'community:list' %}{% endif %}">
           Anuluj
         </a>
       </div>

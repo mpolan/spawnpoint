@@ -350,7 +350,7 @@ class CommentCrudTests(TestCase):
             self.assertTemplateUsed(response, "confirm_delete.html")
             self.assertTrue(Comment.objects.filter(pk=comment.pk).exists())
             response = self.client.post(url)
-            self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]))
+            self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]) + "#comments")
             self.assertFalse(Comment.objects.filter(pk=comment.pk).exists())
 
     def test_comment_posts_require_csrf(self):
@@ -383,7 +383,7 @@ class PostManagementTests(TestCase):
             ("unpublish", "DR", "Publikacja została cofnięta. Post zapisano jako szkic."),
         ):
             response = self.client.post(self.url(action))
-            self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]))
+            self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]) + "#post-management")
             self.assertEqual([(m.level, str(m)) for m in get_messages(response.wsgi_request)], [(SUCCESS, text)])
             self.post.refresh_from_db()
             self.assertEqual(self.post.status, status)
@@ -434,6 +434,7 @@ class PostManagementTests(TestCase):
         response = self.client.post(self.url("update"), {
             "title": "Poprawiony tytuł", "body": "Nowa treść", "post_type": "GU",
             "author": self.outsider.pk, "status": "PU",
+            "post_media-TOTAL_FORMS": "0", "post_media-INITIAL_FORMS": "0",
         })
         self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]))
         self.assertEqual(Post.objects.count(), count)
@@ -515,13 +516,14 @@ class PostManagementTests(TestCase):
         self.assertEqual(self.client.get(self.url("update")).status_code, 200)
         response = self.client.post(self.url("update"), {
             "title": "Poprawka moderatora", "body": "Poprawiona treść", "post_type": "DI",
+            "post_media-TOTAL_FORMS": "0", "post_media-INITIAL_FORMS": "0",
         })
         self.assertRedirects(response, detail)
         self.post.refresh_from_db()
         self.assertEqual(self.post.title, "Poprawka moderatora")
         self.assertEqual(self.post.author, self.owner)
         for action, status in (("publish", "PU"), ("unpublish", "DR")):
-            self.assertRedirects(self.client.post(self.url(action)), detail)
+            self.assertRedirects(self.client.post(self.url(action)), detail + "#post-management")
             self.post.refresh_from_db()
             self.assertEqual(self.post.status, status)
         self.assertEqual(self.client.get(self.url("delete")).status_code, 200)
@@ -534,7 +536,7 @@ class PostManagementTests(TestCase):
         detail = reverse("community:detail", args=[self.post.pk])
         self.assertContains(self.client.get(detail), self.url("publish"))
         for action, status in (("publish", "PU"), ("unpublish", "DR")):
-            self.assertRedirects(self.client.post(self.url(action)), detail)
+            self.assertRedirects(self.client.post(self.url(action)), detail + "#post-management")
             self.post.refresh_from_db()
             self.assertEqual(self.post.status, status)
             self.assertIsNone(self.post.author_id)

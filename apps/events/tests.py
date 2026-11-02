@@ -122,7 +122,7 @@ class CoOrganizerTests(TestCase):
             reverse("events:coorganizer-role", args=[self.invitation.pk]),
             {"role": role},
         )
-        self.assertRedirects(response, reverse("events:coorganizer-dashboard"))
+        self.assertRedirects(response, reverse("events:coorganizer-dashboard") + "#coorganizer-events")
         self.assertEqual([m.level for m in get_messages(response.wsgi_request)], [ERROR])
         self.assertEqual(before, EventCoOrganizer.objects.values().get(pk=self.invitation.pk))
 
@@ -142,7 +142,7 @@ class CoOrganizerTests(TestCase):
                     )
                     self.assertRedirects(response, reverse(
                         "events:coorganizer-manage", args=[self.event.slug],
-                    ))
+                    ) + f"#coorganizer-{self.invitation.pk}")
                     self.assertEqual([m.level for m in get_messages(response.wsgi_request)], [SUCCESS])
                     self.invitation.refresh_from_db()
                     self.assertEqual(self.invitation.role, role)
@@ -168,7 +168,7 @@ class CoOrganizerTests(TestCase):
     def test_missing_role_is_rejected(self):
         self.client.force_login(self.owner)
         response = self.client.post(reverse("events:coorganizer-role", args=[self.invitation.pk]))
-        self.assertRedirects(response, reverse("events:coorganizer-dashboard"))
+        self.assertRedirects(response, reverse("events:coorganizer-dashboard") + "#coorganizer-events")
         self.assertEqual([m.level for m in get_messages(response.wsgi_request)], [ERROR])
         self.invitation.refresh_from_db()
         self.assertEqual(self.invitation.role, "DE")
@@ -181,7 +181,7 @@ class CoOrganizerTests(TestCase):
         response = self.client.post(
             reverse("events:coorganizer-role", args=[missing_id]), {"role": "AD"},
         )
-        self.assertRedirects(response, reverse("events:coorganizer-dashboard"))
+        self.assertRedirects(response, reverse("events:coorganizer-dashboard") + "#coorganizer-events")
         self.assertEqual([m.level for m in get_messages(response.wsgi_request)], [ERROR])
 
     def test_unchanged_role_does_not_update_timestamp(self):
@@ -228,9 +228,9 @@ class CoOrganizerTests(TestCase):
             reverse("events:coorganizer-invite", args=[self.event.slug]),
             {"username": self.other.username},
         )
-        self.assertRedirects(response, manage_url)
+        self.assertRedirects(response, manage_url + "#coorganizer-pending")
         response = self.client.post(reverse("events:coorganizer-remove", args=[self.invitation.pk]))
-        self.assertRedirects(response, manage_url)
+        self.assertRedirects(response, manage_url + "#coorganizers")
 
 
 class EventRoleTestData(TestCase):
@@ -461,7 +461,7 @@ class EventRoleDashboardTests(EventRoleTestData):
     def test_admin_can_submit_dashboard_cancellation(self):
         self.client.force_login(self.admin)
         response = self.client.post(reverse("events:coorganizer-cancel", args=[self.pending.pk]))
-        self.assertRedirects(response, reverse("events:coorganizer-manage", args=[self.event.slug]))
+        self.assertRedirects(response, reverse("events:coorganizer-manage", args=[self.event.slug]) + "#coorganizer-pending")
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, EventCoOrganizer.InvitationStatus.CANCELLED)
         self.assertEqual([message.level for message in get_messages(response.wsgi_request)], [SUCCESS])
@@ -469,7 +469,7 @@ class EventRoleDashboardTests(EventRoleTestData):
     def test_moderator_cannot_submit_hidden_cancellation(self):
         self.client.force_login(self.moderator)
         response = self.client.post(reverse("events:coorganizer-cancel", args=[self.pending.pk]))
-        self.assertRedirects(response, reverse("events:coorganizer-dashboard"))
+        self.assertRedirects(response, reverse("events:coorganizer-dashboard") + "#coorganizer-sent")
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, EventCoOrganizer.InvitationStatus.PENDING)
         self.assertEqual([message.level for message in get_messages(response.wsgi_request)], [ERROR])
@@ -494,7 +494,7 @@ class CreateEventOccurrenceViewTests(EventRoleTestData):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["event_slug"], self.event.slug)
         response = self.client.post(self.url, self.data)
-        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]) + f"#occurrence-{EventOccurrence.objects.get().pk}")
         occurrence = EventOccurrence.objects.get()
         self.assertEqual(occurrence.event, self.event)
         self.assertEqual(occurrence.status, EventOccurrence.StatusType.SCHEDULED)
@@ -504,7 +504,7 @@ class CreateEventOccurrenceViewTests(EventRoleTestData):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(self.url).status_code, 200)
         response = self.client.post(self.url, self.data)
-        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]) + f"#occurrence-{EventOccurrence.objects.get().pk}")
         self.assertEqual(EventOccurrence.objects.get().event, self.event)
         for user in (self.moderator, self.default):
             with self.subTest(user=user.username):
@@ -582,7 +582,7 @@ class OccurrenceManagementTests(EventRoleTestData):
         form = self.client.get(self.url).context["form"]
         self.assertEqual(set(form.fields), {"starts_at", "ends_at", "location", "meeting_url", "capacity"})
         response = self.post_edit(self.moderator, mode="ON", price="99")
-        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]) + f"#occurrence-{self.occurrence.pk}")
         self.occurrence.refresh_from_db()
         self.assertGreater(self.occurrence.starts_at, old_start)
         self.assertEqual(self.occurrence.location, "New location")
@@ -652,7 +652,7 @@ class OccurrenceManagementTests(EventRoleTestData):
                 for repeat in range(2):
                     with self.subTest(user=user.username, action=action, repeat=repeat):
                         response = self.client.post(reverse("events:" + action + "-event-occurrence", args=[self.occurrence.pk]))
-                        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]))
+                        self.assertRedirects(response, reverse("events:detail", args=[self.event.slug]) + f"#occurrence-{self.occurrence.pk}")
                         self.occurrence.refresh_from_db()
                         self.assertEqual(self.occurrence.status, status)
                         registration.refresh_from_db()

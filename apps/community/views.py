@@ -1,8 +1,8 @@
 from typing import Any
-from django.urls import reverse_lazy
-from django.shortcuts import redirect, get_object_or_404
+from django.urls import reverse_lazy, reverse
+from django.shortcuts import redirect, get_object_or_404, render
 from django.views import View
-from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView
+from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, CreateView
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -13,8 +13,8 @@ from django.utils.text import slugify
 from django.http import Http404
 
 from apps.games.models import Game
-from .models import Post, Tag
-from .forms import CreatePostForm
+from .models import Post, Tag, Comment
+from .forms import CreatePostForm, CommentForm
 
 class PostListView(ListView):
     model = Post
@@ -148,6 +148,9 @@ class PostDetailView(DetailView):
             and (self.request.user.is_staff or self.object.author_id == self.request.user.pk)
         )
 
+        context['comments'] = Comment.objects.filter(post=self.object).select_related("author")
+        context['form'] = CommentForm()
+
         return context
 
 #* =============== POST CRUD ====================
@@ -245,3 +248,81 @@ class PostUnPublishView(LoginRequiredMixin, View):
             "Publikacja została cofnięta. Post zapisano jako szkic."
         )
         return redirect("community:detail", pk=self.kwargs['pk'])
+
+#* =============== POST COMMENTS ====================
+
+class CommentCreateView(LoginRequiredMixin, FormView):
+    form_class = CommentForm
+    http_method_names = ["post", "options"]
+
+    def post(self, request, *args, **kwargs):
+
+        self.post = get_object_or_404(
+            Post.objects.select_related("author", "game").prefetch_related("tags"),
+            pk=self.kwargs['pk'],
+            status=Post.StatusType.PUBLISHED
+        )
+
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        self.comment = form.save(commit=False)
+        self.comment.post = self.post
+        self.comment.author = self.request.user
+
+        self.comment.save()
+
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        is_draft = self.post.status == Post.StatusType.DRAFT
+        is_published = self.post.status == Post.StatusType.PUBLISHED
+        can_manage_post = (
+            self.request.user.is_authenticated
+            and (self.request.user.is_staff or self.post.author_id == self.request.user.pk)
+        )
+
+        context = {
+            "post": self.post,
+            "comments": self.post.comments.select_related('author'),
+            "form": form,
+            "is_draft": is_draft,
+            "is_published": is_published,
+            "can_manage_post": can_manage_post,
+        }
+
+        return render(self.request, "community/detail.html", context)
+
+
+    def get_success_url(self):
+        return reverse_lazy("community:detail", kwargs={"pk": self.comment.post.pk}) + f"#comment-{self.comment.pk}"
+
+class CommentUpdateView(LoginRequiredMixin, UpdateView):
+    template_name = "community/update_comment.html"
+    model = Comment
+    form_class = CommentForm
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_staff:
+            queryset = queryset.filter(author=self.request.user)
+        return queryset
+
+    def get_success_url(self):
+        return (
+            reverse("community:detail", kwargs={"pk": self.object.post_id})
+            + f"#comment-{self.object.pk}"
+        )
+
+class CommentDeleteView(LoginRequiredMixin, DeleteView):
+    model = Comment
+    template_name='confirm_delete.html'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_staff:
+            queryset = queryset.filter(author=self.request.user)
+        return queryset
+
+    def get_success_url(self):
+        return reverse("community:detail", kwargs={"pk": self.object.post_id})

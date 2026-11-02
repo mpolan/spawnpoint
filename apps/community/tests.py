@@ -234,6 +234,137 @@ class PostDetailViewTests(TestCase):
         self.assertContains(response, f'<a href="{reverse("community:detail", args=[self.post.pk])}">{self.post.title}</a>', html=True)
 
 
+class CommentCrudTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user(username="comment-owner")
+        cls.reader = get_user_model().objects.create_user(username="comment-reader")
+        cls.staff = get_user_model().objects.create_user(username="comment-staff", is_staff=True)
+        cls.post = Post.objects.create(
+            author=cls.owner, title="Post z komentarzami", body="Publiczna treść",
+            post_type="DI", status="PU",
+        )
+        cls.draft = Post.objects.create(
+            author=cls.owner, title="Prywatny szkic", body="Sekretna treść", post_type="DI",
+        )
+        cls.comment = Comment.objects.create(post=cls.post, author=cls.reader, body="Pierwszy komentarz")
+
+    def test_detail_has_one_accessible_comment_field(self):
+        self.client.force_login(self.reader)
+        response = self.client.get(reverse("community:detail", args=[self.post.pk]))
+        self.assertContains(response, 'name="body"', count=1)
+        self.assertContains(response, 'for="id_body"')
+        self.assertContains(response, 'id="id_body"')
+        self.assertContains(response, 'maxlength="500"')
+        self.assertContains(response, 'aria-describedby="id_body_helptext"')
+
+    def test_create_assigns_user_and_post_and_redirects_to_comment(self):
+        self.client.force_login(self.reader)
+        response = self.client.post(reverse("community:add-comment", args=[self.post.pk]), {
+            "body": "Nowy komentarz", "author": self.owner.pk, "post": self.draft.pk,
+        })
+        comment = Comment.objects.get(body="Nowy komentarz")
+        self.assertEqual(comment.author, self.reader)
+        self.assertEqual(comment.post, self.post)
+        self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]) + f"#comment-{comment.pk}")
+
+    def test_invalid_create_preserves_value_errors_and_post_context(self):
+        self.client.force_login(self.owner)
+        for body in ("", " " * 4, "x" * 501):
+            with self.subTest(body_length=len(body)):
+                response = self.client.post(reverse("community:add-comment", args=[self.post.pk]), {"body": body})
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["form"].errors["body"])
+                self.assertEqual(response.context["form"]["body"].value(), body)
+                self.assertContains(response, 'name="body"', count=1)
+                self.assertTrue(response.context["is_published"])
+                self.assertFalse(response.context["is_draft"])
+                self.assertTrue(response.context["can_manage_post"])
+                self.assertContains(response, reverse("community:update-post", args=[self.post.pk]))
+                self.assertEqual(Comment.objects.count(), 1)
+
+    def test_drafts_reject_valid_and_invalid_comments_without_disclosure(self):
+        for user in (self.owner, self.reader, self.staff):
+            self.client.force_login(user)
+            for body in ("Komentarz", "", "x" * 501):
+                with self.subTest(user=user.username, body_length=len(body)):
+                    response = self.client.post(reverse("community:add-comment", args=[self.draft.pk]), {"body": body})
+                    self.assertEqual(response.status_code, 404)
+                    self.assertNotContains(response, self.draft.body, status_code=404)
+        self.assertFalse(Comment.objects.filter(post=self.draft).exists())
+
+    def test_draft_detail_does_not_offer_comment_form(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("community:detail", args=[self.draft.pk]))
+        self.assertNotContains(response, 'name="body"')
+        self.assertContains(response, "Komentarze można dodawać po opublikowaniu posta.")
+
+    def test_create_get_is_not_allowed_and_missing_post_returns_404(self):
+        self.client.force_login(self.reader)
+        response = self.client.get(reverse("community:add-comment", args=[self.post.pk]))
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(self.client.post(reverse("community:add-comment", args=[999999]), {"body": "Komentarz"}).status_code, 404)
+
+    def test_anonymous_cannot_mutate_comments(self):
+        for url in (
+            reverse("community:add-comment", args=[self.post.pk]),
+            reverse("community:update-comment", args=[self.comment.pk]),
+            reverse("community:delete-comment", args=[self.comment.pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.post(url, {"body": "Zmieniony"}).status_code, 302)
+        self.comment.refresh_from_db()
+        self.assertEqual(self.comment.body, "Pierwszy komentarz")
+        self.assertEqual(Comment.objects.count(), 1)
+
+    def test_non_author_cannot_update_or_delete_comment(self):
+        self.client.force_login(self.owner)
+        for name in ("community:update-comment", "community:delete-comment"):
+            url = reverse(name, args=[self.comment.pk])
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.post(url, {"body": "Zmiana"}).status_code, 404)
+        self.comment.refresh_from_db()
+        self.assertEqual(self.comment.body, "Pierwszy komentarz")
+
+    def test_author_and_staff_can_update_and_invalid_update_preserves_comment(self):
+        url = reverse("community:update-comment", args=[self.comment.pk])
+        for user in (self.reader, self.staff):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, 200)
+            response = self.client.post(url, {"body": ""})
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.context["form"].errors)
+            self.comment.refresh_from_db()
+            self.assertTrue(self.comment.body)
+            response = self.client.post(url, {"body": f"Zmiana {user.username}"})
+            self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]) + f"#comment-{self.comment.pk}")
+            self.comment.refresh_from_db()
+            self.assertEqual(self.comment.body, f"Zmiana {user.username}")
+
+    def test_author_and_staff_delete_only_after_post_confirmation(self):
+        for user in (self.reader, self.staff):
+            comment = Comment.objects.create(post=self.post, author=self.reader, body="Do usunięcia")
+            self.client.force_login(user)
+            url = reverse("community:delete-comment", args=[comment.pk])
+            response = self.client.get(url)
+            self.assertTemplateUsed(response, "confirm_delete.html")
+            self.assertTrue(Comment.objects.filter(pk=comment.pk).exists())
+            response = self.client.post(url)
+            self.assertRedirects(response, reverse("community:detail", args=[self.post.pk]))
+            self.assertFalse(Comment.objects.filter(pk=comment.pk).exists())
+
+    def test_comment_posts_require_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.reader)
+        for url in (
+            reverse("community:add-comment", args=[self.post.pk]),
+            reverse("community:update-comment", args=[self.comment.pk]),
+            reverse("community:delete-comment", args=[self.comment.pk]),
+        ):
+            self.assertEqual(client.post(url, {"body": "Zmiana"}).status_code, 403)
+        self.assertEqual(Comment.objects.count(), 1)
+
+
 class PostManagementTests(TestCase):
     @classmethod
     def setUpTestData(cls):

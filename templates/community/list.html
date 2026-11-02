@@ -30,6 +30,15 @@
         <input class="form-control" type="search" id="post-query" name="title" value="{{ q_value }}" placeholder="Wpisz szukaną frazę" />
       </div>
       <div class="col-md-6">
+        <label class="form-label" for="sort-by">Sortuj po</label>
+        <select class="form-select" id="sort-by" name="sort-by">
+          <option value="newest">Najnowsze (domyślnie)</option>
+          <option value="oldest"{% if sort_value == "oldest" %} selected{% endif %}>Najstarsze</option>
+          <option value="popular"{% if sort_value == "popular" %} selected{% endif %}>Najpopularniejsze</option>
+          <option value="unpopular"{% if sort_value == "unpopular" %} selected{% endif %}>Najmniej popularne</option>
+        </select>
+      </div>
+      <div class="col-md-6">
         <label class="form-label" for="post-type">Typ posta</label>
         <select class="form-select" id="post-type" name="type">
           <option value="">Wszystkie typy</option>
@@ -89,6 +98,17 @@
       <a href="{% url 'community:my-posts' %}">Moje posty</a>
     {% endif %}
   {% endif %}
+  {% if is_paginated %}
+    <nav class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4" aria-label="Strony postów społeczności">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+      {% endif %}
+      <span class="small quiet">Strona {{ page_obj.number }} z {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+      {% endif %}
+    </nav>
+  {% endif %}
   <div class="d-grid gap-3">
     {% for post in posts %}
       <article class="surface surface-body">
@@ -105,6 +125,8 @@
             {% if post.game %}
               <a class="small text-break" href="{% url 'games:detail' post.game.slug %}">{{ post.game.title }}</a>
             {% endif %}
+            <span class="small quiet" aria-label="Polubienia: {{ post.likes_count }}">👍 {{ post.likes_count }}</span>
+            <span class="small quiet" aria-label="Negatywne reakcje: {{ post.dislikes_count }}">👎 {{ post.dislikes_count }}</span>
           </div>
           <h2 class="h4 text-break mb-2"><a href="{% url 'community:detail' post.pk %}">{{ post.title }}</a></h2>
           <div class="d-flex flex-wrap gap-2 small quiet mb-3">

@@ -4,12 +4,19 @@ from django.views import View
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Q, Count
+from django.db.models import Q, Count, F
 from django.db import transaction
 from django.http import HttpResponseBadRequest
 from apps.games.models import Game
 from .models import Post, Tag, Comment, PostReaction
 from .forms import CreatePostForm, CommentForm, PostMediaFormSet
+
+SORT_OPTIONS = {
+    "popular": F("score").desc(nulls_last=True),
+    "unpopular": F("score").asc(nulls_last=True),
+    "newest": F("created_at").desc(nulls_last=True),
+    "oldest": F("created_at").asc(nulls_last=True),
+}
 
 class PostListView(ListView):
     model = Post
@@ -28,8 +35,10 @@ class PostListView(ListView):
         query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
+        sort_value = self.request.GET.get("sort-by", "").strip()
         post_type = self.get_type()
         context['q_value'] = query
+        context['sort_value'] = sort_value
         context['game_value'] = game
         context['tags_value'] = tags
         context['type_value'] = post_type
@@ -38,6 +47,7 @@ class PostListView(ListView):
         context['tags'] = Tag.objects.filter(posts__status=Post.StatusType.PUBLISHED).distinct().order_by("name", "pk")
         context['has_filters'] = bool(query or game or tags or post_type)
         context['has_game_or_tag_filter'] = bool(game or tags)
+
         return context
 
     def get_queryset(self):
@@ -48,7 +58,22 @@ class PostListView(ListView):
         game_q = self.request.GET.get("game", "").strip()
         tags_q = self.request.GET.getlist("tags")
         post_type = self.get_type()
+        sort_value = self.request.GET.get("sort-by", "").strip()
 
+        queryset = queryset.annotate(
+            likes_count=Count(
+                "post_reactions",
+                filter=Q(post_reactions__reaction_type=PostReaction.ReactionType.LIKE),
+                distinct=True,
+            ),
+            dislikes_count=Count(
+                "post_reactions",
+                filter=Q(post_reactions__reaction_type=PostReaction.ReactionType.DISLIKE),
+                distinct=True,
+            ),
+        ).annotate(
+            score=F("likes_count") - F("dislikes_count")
+        )
         if title_q:
             queryset = queryset.filter(Q(title__icontains=title_q) | Q(body__icontains=title_q))
         if post_type:
@@ -58,7 +83,11 @@ class PostListView(ListView):
         if tags_q:
             queryset = queryset.filter(tags__slug__in=tags_q)
 
-        return queryset.order_by("-created_at", "-pk").distinct()
+        return queryset.order_by(
+            SORT_OPTIONS.get(sort_value, SORT_OPTIONS['newest']),
+            "-created_at",
+            "-pk"
+        ).distinct()
 
 class MyPostListView(LoginRequiredMixin, ListView):
     model = Post
@@ -94,6 +123,18 @@ class MyPostListView(LoginRequiredMixin, ListView):
         queryset = super().get_queryset().select_related("author", "game")
 
         queryset = queryset.filter(author=self.request.user)
+        queryset = queryset.annotate(
+            likes_count=Count(
+                "post_reactions",
+                filter=Q(post_reactions__reaction_type=PostReaction.ReactionType.LIKE),
+                distinct=True,
+            ),
+            dislikes_count=Count(
+                "post_reactions",
+                filter=Q(post_reactions__reaction_type=PostReaction.ReactionType.DISLIKE),
+                distinct=True,
+            ),
+        )
 
         query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game = self.request.GET.get("game", "").strip()
@@ -147,9 +188,11 @@ class PostDetailView(DetailView):
         context['form'] = CommentForm()
         #? === reactions ===
         reactions = PostReaction.objects.filter(post=self.object).aggregate(
-            likes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.LIKE)),
-            dislikes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.DISLIKE))
+            likes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.LIKE), distinct=True),
+            dislikes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.DISLIKE), distinct=True)
         )
+        reactions["score"] = reactions["likes_count"] - reactions["dislikes_count"]
+
         context.update(reactions)
         if self.request.user.is_authenticated:
             user_reaction = PostReaction.objects.filter(
@@ -340,16 +383,17 @@ class CommentCreateView(LoginRequiredMixin, FormView):
 
         #? === reactions ===
         reactions = PostReaction.objects.filter(post=self.post).aggregate(
-            likes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.LIKE)),
-            dislikes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.DISLIKE))
+            likes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.LIKE), distinct=True),
+            dislikes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.DISLIKE), distinct=True)
         )
+        reactions["score"] = reactions["likes_count"] - reactions["dislikes_count"]
         
         if self.request.user.is_authenticated:
             user_reaction = PostReaction.objects.filter(
                 post=self.post, 
                 user=self.request.user
             ).values_list("reaction_type", flat=True).first()
-            
+
         context = {
             "post": self.post,
             "comments": self.post.comments.select_related('author'),

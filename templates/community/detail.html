@@ -34,8 +34,8 @@
           {% endfor %}
         </ul>
       {% endif %}
-      <p>Likes: {{ likes_count }}</p>
-      <p>Dislikes: {{ dislikes_count }}</p>
+      <span class="small quiet" aria-label="Polubienia: {{ likes_count }}">👍 {{ likes_count }}</span>
+      <span class="small quiet" aria-label="Negatywne reakcje: {{ dislikes_count }}">👎 {{ dislikes_count }}</span>
     </header>
     <div class="text-break">{{ post.body|linebreaks }}</div>
     {% with media=post.post_media.all %}
@@ -51,6 +51,7 @@
                       alt="{% if item.caption %}
                         {{ item.caption }}
                       {% else %}
+                        
                         
                         
                         Zdjęcie posta {{ forloop.counter }}
@@ -97,13 +98,17 @@
           class="btn {% if user_reaction == 'LI' %}
             
             
+            
           btn-success
+
 
 
           {% else %}
             
             
+            
           btn-outline-success
+
 
 
           {% endif %}">
@@ -119,13 +124,17 @@
           class="btn {% if user_reaction == 'DI' %}
             
             
+            
           btn-danger
+
 
 
           {% else %}
             
             
+            
           btn-outline-danger
+
 
 
           {% endif %}">

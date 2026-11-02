@@ -339,19 +339,17 @@ class CommentCreateView(LoginRequiredMixin, FormView):
         )
 
         #? === reactions ===
-        reactions = PostReaction.objects.filter(post=self.object).aggregate(
+        reactions = PostReaction.objects.filter(post=self.post).aggregate(
             likes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.LIKE)),
             dislikes_count = Count("pk", filter=Q(reaction_type=PostReaction.ReactionType.DISLIKE))
         )
         
         if self.request.user.is_authenticated:
             user_reaction = PostReaction.objects.filter(
-                post=self.object, 
+                post=self.post, 
                 user=self.request.user
             ).values_list("reaction_type", flat=True).first()
-
-            context['user_reaction'] = user_reaction
-
+            
         context = {
             "post": self.post,
             "comments": self.post.comments.select_related('author'),
@@ -362,7 +360,7 @@ class CommentCreateView(LoginRequiredMixin, FormView):
             "user_reaction": user_reaction
         }
         context.update(reactions)
-        
+
         return render(self.request, "community/detail.html", context)
 
 

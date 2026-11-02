@@ -107,8 +107,10 @@ class MyPostListView(LoginRequiredMixin, ListView):
         query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
+        sort_value = self.request.GET.get("sort-by", "").strip()
         post_type = self.get_type()
         context['q_value'] = query
+        context['sort_value'] = sort_value
         context['game_value'] = game
         context['tags_value'] = tags
         context['type_value'] = post_type
@@ -134,12 +136,15 @@ class MyPostListView(LoginRequiredMixin, ListView):
                 filter=Q(post_reactions__reaction_type=PostReaction.ReactionType.DISLIKE),
                 distinct=True,
             ),
+        ).annotate(
+            score=F("likes_count") - F("dislikes_count")
         )
 
         query = self.request.GET.get("title", self.request.GET.get("q", "")).strip()
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
         post_type = self.get_type()
+        sort_value = self.request.GET.get("sort-by", "").strip()
         if query:
             queryset = queryset.filter(Q(title__icontains=query) | Q(body__icontains=query))
         if post_type:
@@ -149,7 +154,11 @@ class MyPostListView(LoginRequiredMixin, ListView):
         if tags:
             queryset = queryset.filter(tags__slug__in=tags)
 
-        return queryset.order_by("status", "-created_at", "-pk").distinct()
+        return queryset.order_by(
+            SORT_OPTIONS.get(sort_value, SORT_OPTIONS['newest']),
+            "-created_at",
+            "-pk"
+        ).distinct()
 
 class PostDetailView(DetailView):
     model = Post

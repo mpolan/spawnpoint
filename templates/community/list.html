@@ -34,8 +34,8 @@
         <select class="form-select" id="sort-by" name="sort-by">
           <option value="newest">Najnowsze (domyślnie)</option>
           <option value="oldest"{% if sort_value == "oldest" %} selected{% endif %}>Najstarsze</option>
-          <option value="popular"{% if sort_value == "popular" %} selected{% endif %}>Najpopularniejsze</option>
-          <option value="unpopular"{% if sort_value == "unpopular" %} selected{% endif %}>Najmniej popularne</option>
+          <option value="popular"{% if sort_value == "popular" %} selected{% endif %}>Najlepiej oceniane</option>
+          <option value="unpopular"{% if sort_value == "unpopular" %} selected{% endif %}>Najgorzej oceniane</option>
         </select>
       </div>
       <div class="col-md-6">

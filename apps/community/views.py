@@ -38,6 +38,8 @@ class PostListView(ListView):
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
         sort_value = self.request.GET.get("sort-by", "").strip()
+        if sort_value not in SORT_OPTIONS:
+            sort_value = "newest"
         post_type = self.get_type()
         context['q_value'] = query
         context['sort_value'] = sort_value
@@ -47,7 +49,7 @@ class PostListView(ListView):
         context['post_types'] = Post.PostType.choices
         context['games'] = Game.objects.filter(posts__status=Post.StatusType.PUBLISHED).distinct().order_by("title", "pk")
         context['tags'] = Tag.objects.filter(posts__status=Post.StatusType.PUBLISHED).distinct().order_by("name", "pk")
-        context['has_filters'] = bool(query or game or tags or post_type)
+        context['has_filters'] = bool(query or game or tags or post_type or sort_value != "newest")
         context['has_game_or_tag_filter'] = bool(game or tags)
 
         return context
@@ -110,6 +112,8 @@ class MyPostListView(LoginRequiredMixin, ListView):
         game = self.request.GET.get("game", "").strip()
         tags = self.request.GET.getlist("tags")
         sort_value = self.request.GET.get("sort-by", "").strip()
+        if sort_value not in SORT_OPTIONS:
+            sort_value = "newest"
         post_type = self.get_type()
         context['q_value'] = query
         context['sort_value'] = sort_value
@@ -119,7 +123,7 @@ class MyPostListView(LoginRequiredMixin, ListView):
         context['post_types'] = Post.PostType.choices
         context['games'] = Game.objects.filter(posts__author=self.request.user).distinct().order_by("title", "pk")
         context['tags'] = Tag.objects.filter(posts__author=self.request.user).distinct().order_by("name", "pk")
-        context['has_filters'] = bool(query or game or tags or post_type)
+        context['has_filters'] = bool(query or game or tags or post_type or sort_value != "newest")
         context['has_game_or_tag_filter'] = bool(game or tags)
         return context
 
@@ -280,7 +284,9 @@ class PostUpdateView(LoginRequiredMixin, UpdateView):
             return self.form_invalid(form)
 
         with transaction.atomic():
-            if form.has_changed() or media_formset.has_changed():
+            if form.instance.status == Post.StatusType.PUBLISHED and (
+                form.has_changed() or media_formset.has_changed()
+            ):
                 form.instance.edited_at = timezone.now()
             response = super().form_valid(form)
 
@@ -436,10 +442,8 @@ class CommentUpdateView(LoginRequiredMixin, UpdateView):
         return queryset
 
     def form_valid(self, form):
-        with transaction.atomic():
-            if form.has_changed():
-                form.instance.edited_at = timezone.now()
-            
+        if form.has_changed():
+            form.instance.edited_at = timezone.now()
         return super().form_valid(form)
 
     def get_success_url(self):

@@ -35,13 +35,13 @@
 
   <section class="section-block">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <h2 class="section-title mb-0">Terminy</h2>
+      <h2 class="section-title mb-0" id="event-occurrences">Terminy</h2>
       {% if can_create_occurrence %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:create-event-occurrence' event.slug %}">Dodaj termin</a>{% endif %}
     </div>
     <div class="d-grid gap-3">
       {% for occurrence in event.occurrences.all %}
         {% with available_slots=occurrence.available_slots %}
-          <article class="surface surface-body">
+          <article class="surface surface-body" id="occurrence-{{ occurrence.pk }}">
             <header class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
               <h3 class="h5 mb-0"><time datetime="{{ occurrence.starts_at|date:'c' }}">{{ occurrence.starts_at|date:'d.m.Y H:i' }}</time></h3>
               <span class="status-label{% if occurrence.status == 'CA' %} status-danger{% endif %}">{{ occurrence.get_status_display }}</span>
@@ -110,7 +110,7 @@
     </div>
   </section>
 
-  <section class="section-block">
+  <section class="section-block" id="event-management">
     <h2 class="section-title">Zarządzanie wydarzeniem</h2>
     <div class="d-flex flex-wrap gap-2">
       {% if can_publish_event and event.status == 'DR' %}

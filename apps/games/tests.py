@@ -217,7 +217,8 @@ class ReviewCreateViewTest(GamesInteractionTestBase):
             }
         )
 
-        self.assertRedirects(response, self.detail_url)
+        review = Review.objects.get(game=self.game, user=self.user)
+        self.assertRedirects(response, self.detail_url + f"#review-{review.pk}")
 
         self.assertTrue(
             Review.objects.filter(
@@ -379,7 +380,7 @@ class ReviewUpdateViewTest(GamesInteractionTestBase):
             }
         )
 
-        self.assertRedirects(response, self.detail_url)
+        self.assertRedirects(response, self.detail_url + f"#review-{self.review.pk}")
 
         self.review.refresh_from_db()
 
@@ -471,7 +472,7 @@ class ReviewDeleteViewTest(GamesInteractionTestBase):
 
         response = self.client.post(self.delete_url)
 
-        self.assertRedirects(response, self.detail_url)
+        self.assertRedirects(response, self.detail_url + "#game-reviews")
 
         self.assertFalse(
             Review.objects.filter(pk=self.review.pk).exists()
@@ -509,7 +510,7 @@ class GameFollowViewTest(GamesInteractionTestBase):
 
         response = self.client.post(self.follow_url)
 
-        self.assertRedirects(response, self.detail_url)
+        self.assertRedirects(response, self.detail_url + "#game-follow")
 
         self.assertTrue(
             GameFollow.objects.filter(
@@ -524,7 +525,7 @@ class GameFollowViewTest(GamesInteractionTestBase):
         self.client.post(self.follow_url)
         response = self.client.post(self.follow_url)
 
-        self.assertRedirects(response, self.detail_url)
+        self.assertRedirects(response, self.detail_url + "#game-follow")
 
         self.assertEqual(
             GameFollow.objects.filter(
@@ -549,7 +550,7 @@ class GameFollowViewTest(GamesInteractionTestBase):
 
         response = self.client.post(unfollow_url)
 
-        self.assertRedirects(response, self.detail_url)
+        self.assertRedirects(response, self.detail_url + "#game-follow")
 
         self.assertFalse(
             GameFollow.objects.filter(pk=follow.pk).exists()
@@ -697,7 +698,7 @@ class GameFollowViewTest(GamesInteractionTestBase):
 
         response = self.client.post(unfollow_url)
 
-        self.assertRedirects(response, self.detail_url)
+        self.assertRedirects(response, self.detail_url + "#game-follow")
 
         self.assertFalse(
             GameFollow.objects.filter(pk=first_follow.pk).exists()

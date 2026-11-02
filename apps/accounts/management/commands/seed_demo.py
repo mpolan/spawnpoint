@@ -48,6 +48,7 @@ class Command(BaseCommand):
         call_command("seed_accounts", stdout=output)
         call_command("seed_reviews", stdout=output)
         call_command("seed_notifications", stdout=output)
+        call_command("seed_posts", stdout=output)
         self.stdout.write(output.getvalue())
         self.stdout.write(self.style.SUCCESS(
             "Scenariusz gotowy. Konto prezentacyjne: michal. "

@@ -33,3 +33,9 @@ Thumbs.db
 staticfiles/
 
 *.bak
+
+# Private:
+AGENTS.md
+SKILLS.md
+funkcjonalnosci.txt
+Kroki.md

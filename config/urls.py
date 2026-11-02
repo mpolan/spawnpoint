@@ -10,6 +10,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
     path('achievements/', include('apps.achievements.urls')),
+    path('community/', include('apps.community.urls')),
     path('events/', include('apps.events.urls')),
     path('games/', include('apps.games.urls')),
     path('news/', include('apps.news.urls')),

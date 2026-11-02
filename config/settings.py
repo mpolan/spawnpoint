@@ -40,6 +40,7 @@ INSTALLED_APPS = [
 
     # Moje aplikacje:
     'apps.accounts',
+    'apps.community',
     'apps.games',
     'apps.events',
     'apps.news',

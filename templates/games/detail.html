@@ -25,7 +25,7 @@
             {% if game.description|wordcount > 70 %}<button class="description-toggle" type="button" aria-expanded="false" aria-controls="game-description" hidden>Pokaż więcej</button>{% endif %}
           </div>
         {% endif %}
-        <div class="detail-actions">
+        <div class="detail-actions" id="game-follow">
           {% if user.is_authenticated %}
             {% if user_follow %}
               <form class="inline-form" method="post" action="{% url 'games:unfollow' user_follow.pk %}">{% csrf_token %}<button class="btn btn-outline-light" type="submit">Odobserwuj</button></form>
@@ -102,7 +102,7 @@
     {% if user_wrote_review %}
       <section class="section-block">
         <h2 class="section-title">Twoja recenzja</h2>
-        <article class="surface surface-body">
+        <article class="surface surface-body" id="review-{{ user_review.pk }}">
           <p><strong>{{ user_review.rating }}/5</strong></p>
           <p>{{ user_review.body|linebreaksbr }}</p>
           <div class="d-flex flex-wrap gap-3">
@@ -117,7 +117,7 @@
       <h2 class="section-title" id="game-reviews">Recenzje</h2>
       {% for review in reviews %}
         {% if not user_review == review %}
-          <article class="review-entry">
+          <article class="review-entry" id="review-{{ review.pk }}">
             <h3>{{ review.user.get_display_name|default:review.user.username }}</h3>
             <p class="quiet">{{ review.rating }}/5</p>
             <p class="mb-0">{{ review.body|linebreaksbr }}</p>
@@ -127,7 +127,7 @@
         <p class="quiet">Brak recenzji tej gry.</p>
       {% endfor %}
       {% if user.is_authenticated and not user_wrote_review %}
-        <form class="surface surface-body mt-3" action="{% url 'games:review' game.slug %}" method="post">
+        <form class="surface surface-body mt-3" action="{% url 'games:review' game.slug %}#game-reviews" method="post">
           {% csrf_token %}
           {% include "includes/form_fields.html" %}
           <button class="btn btn-accent" type="submit">Dodaj recenzję</button>

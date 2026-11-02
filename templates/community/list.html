@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/community.css' %}" />
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/community-tags.js' %}" defer></script>
+{% endblock %}
+
+{% block title %}
+  {% if is_my_posts %}Moje posty{% else %}Społeczność{% endif %}
+{% endblock %}
+
+{% block content %}
+  <header class="page-heading">
+    {% if is_my_posts %}
+      <h1>Moje posty</h1>
+      <p>Twoje szkice i opublikowane wpisy.</p>
+    {% else %}
+      <h1>Społeczność</h1>
+      <p>Dyskusje, pytania, poradniki i wspólne szukanie ekipy.</p>
+    {% endif %}
+  </header>
+  <form class="surface surface-body catalog-filters mb-3" role="search" method="get" action="{% if is_my_posts %}{% url 'community:my-posts' %}{% else %}{% url 'community:list' %}{% endif %}">
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <label class="form-label" for="post-query">Tytuł lub treść posta</label>
+        <input class="form-control" type="search" id="post-query" name="title" value="{{ q_value }}" placeholder="Wpisz szukaną frazę" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="sort-by">Sortuj po</label>
+        <select class="form-select" id="sort-by" name="sort-by">
+          <option value="newest">Najnowsze (domyślnie)</option>
+          <option value="oldest"{% if sort_value == "oldest" %} selected{% endif %}>Najstarsze</option>
+          <option value="popular"{% if sort_value == "popular" %} selected{% endif %}>Najlepiej oceniane</option>
+          <option value="unpopular"{% if sort_value == "unpopular" %} selected{% endif %}>Najgorzej oceniane</option>
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="post-type">Typ posta</label>
+        <select class="form-select" id="post-type" name="type">
+          <option value="">Wszystkie typy</option>
+          {% for value, label in post_types %}
+            <option value="{{ value }}"{% if value == type_value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="post-game">Gra</label>
+        <select class="form-select" id="post-game" name="game">
+          <option value="">Wszystkie gry</option>
+          {% for game in games %}
+            <option value="{{ game.slug }}"{% if game.slug == game_value %} selected{% endif %}>{{ game.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <details class="community-tags" data-tag-filter>
+          <summary class="community-tags-heading">
+            <span>Tagi postów</span>
+            <span class="community-tags-count" data-tag-count hidden aria-live="polite"></span>
+            <svg class="community-tags-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <fieldset class="community-tags-options" aria-describedby="post-tags-help">
+            <legend class="visually-hidden">Wybierz tagi postów</legend>
+            {% for tag in tags %}
+              <label class="community-tag-option" data-tag-option>
+                <input type="checkbox" name="tags" value="{{ tag.slug }}"{% if tag.slug in tags_value %} checked{% endif %} />
+                <span>{{ tag.name }}</span>
+              </label>
+            {% empty %}
+              <p class="small quiet mb-0">Brak dostępnych tagów.</p>
+            {% endfor %}
+          </fieldset>
+          <p class="community-tags-empty small quiet" data-tag-empty role="status" hidden>Nie znaleziono tagów.</p>
+          <div class="community-tags-search" data-tag-search-wrapper hidden>
+            <label class="visually-hidden" for="post-tag-search">Wyszukaj tagi</label>
+            <input class="form-control" id="post-tag-search" type="search" placeholder="Wyszukaj tagi" autocomplete="off" data-tag-search />
+          </div>
+        </details>
+        <p class="small quiet mt-2 mb-0" id="post-tags-help">Wybierz dowolną liczbę tagów. Wpis musi mieć co najmniej jeden z nich.</p>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-accent" type="submit">Szukaj</button>
+      {% if has_filters %}
+        <a class="btn btn-outline-light" href="{% if is_my_posts %}{% url 'community:my-posts' %}{% else %}{% url 'community:list' %}{% endif %}">Wyczyść</a>
+      {% endif %}
+    </div>
+  </form>
+  {% if user.is_authenticated %}
+    <a href="{% url 'community:create-post' %}">Utwórz posta</a>
+    {% if is_my_posts %}
+      <a href="{% url 'community:list' %}">Wszystkie posty</a>
+    {% else %}
+      <a href="{% url 'community:my-posts' %}">Moje posty</a>
+    {% endif %}
+  {% endif %}
+  {% if is_paginated %}
+    <nav class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4" aria-label="Strony postów społeczności">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+      {% endif %}
+      <span class="small quiet">Strona {{ page_obj.number }} z {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+  <div class="d-grid gap-3">
+    {% for post in posts %}
+      <article class="surface surface-body">
+        <header>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="status-label">{{ post.get_post_type_display }}</span>
+            {% if is_my_posts %}
+              {% if post.status == 'DR' %}
+                <span class="status-label status-warning">Szkic</span>
+              {% elif post.status == 'PU' %}
+                <span class="status-label">Opublikowany</span>
+              {% endif %}
+            {% endif %}
+            {% if post.game %}
+              <a class="small text-break" href="{% url 'games:detail' post.game.slug %}">{{ post.game.title }}</a>
+            {% endif %}
+            <span class="small quiet" aria-label="Polubienia: {{ post.likes_count }}">👍 {{ post.likes_count }}</span>
+            <span class="small quiet" aria-label="Negatywne reakcje: {{ post.dislikes_count }}">👎 {{ post.dislikes_count }}</span>
+          </div>
+          <h2 class="h4 text-break mb-2"><a href="{% url 'community:detail' post.pk %}">{{ post.title }}</a></h2>
+          <div class="d-flex flex-wrap gap-2 small quiet mb-3">
+            <span>
+              {% if post.author %}
+                <a href="{% url 'accounts:detail' post.author.username %}">{{ post.author.get_display_name }}</a>
+              {% else %}
+                Usunięty użytkownik
+              {% endif %}
+            </span>
+            <time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|date:'d.m.Y, H:i' }}</time>
+          </div>
+        </header>
+        <p class="text-break mb-0">{{ post.body|truncatechars:400|linebreaksbr }}</p>
+      </article>
+    {% empty %}
+      <p class="surface surface-body quiet mb-0">{% if type_value or has_game_or_tag_filter %}Nie znaleziono postów spełniających wybrane kryteria.{% elif q_value %}Nie znaleziono postów pasujących do wyszukiwania.{% elif is_my_posts %}Nie masz jeszcze żadnych postów. Utwórz pierwszy szkic.{% else %}Nie ma jeszcze opublikowanych postów.{% endif %}</p>
+    {% endfor %}
+  </div>
+
+  {% if is_paginated %}
+    <nav class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4" aria-label="Strony postów społeczności">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+      {% endif %}
+      <span class="small quiet">Strona {{ page_obj.number }} z {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}

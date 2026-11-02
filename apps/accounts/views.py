@@ -90,7 +90,7 @@ class SendFriendRequestView(LoginRequiredMixin, View):
         except FriendRequestError as e:
             messages.error(request, str(e)) 
         
-        return redirect("accounts:detail", username=receiver_username)
+        return redirect(reverse_lazy("accounts:detail", kwargs={"username": receiver_username}) + "#friend-status")
     
 class AcceptFriendRequestView(LoginRequiredMixin, View):
     def post(self, request, inv_id):
@@ -100,7 +100,7 @@ class AcceptFriendRequestView(LoginRequiredMixin, View):
         except FriendRequestError as e:
             messages.error(request, str(e)) 
 
-        return redirect("accounts:friends_dashboard")
+        return redirect(reverse_lazy("accounts:friends_dashboard") + "#received-requests")
     
 class DeclineFriendRequestView(LoginRequiredMixin, View):
     def post(self, request, inv_id):
@@ -110,7 +110,7 @@ class DeclineFriendRequestView(LoginRequiredMixin, View):
         except FriendRequestError as e:
             messages.error(request, str(e)) 
 
-        return redirect("accounts:friends_dashboard")
+        return redirect(reverse_lazy("accounts:friends_dashboard") + "#received-requests")
 
 class CancelFriendRequestView(LoginRequiredMixin, View):
     def post(self, request, inv_id):
@@ -120,7 +120,7 @@ class CancelFriendRequestView(LoginRequiredMixin, View):
         except FriendRequestError as e:
             messages.error(request, str(e)) 
 
-        return redirect("accounts:friends_dashboard")
+        return redirect(reverse_lazy("accounts:friends_dashboard") + "#sent-requests")
 
 class RemoveFriendView(LoginRequiredMixin, View):
     def post(self, request, inv_id):
@@ -130,7 +130,7 @@ class RemoveFriendView(LoginRequiredMixin, View):
         except FriendRequestError as e:
             messages.error(request, str(e)) 
 
-        return redirect("accounts:friends_dashboard")
+        return redirect(reverse_lazy("accounts:friends_dashboard") + "#friends")
 
 class FriendsDashboardView(LoginRequiredMixin, TemplateView):
     template_name='users/friends.html'

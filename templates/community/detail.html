@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+
+{% block title %}
+  {{ post.title }} | Społeczność
+{% endblock %}
+
+{% block content %}
+  <article class="surface surface-body">
+    <header class="mb-4">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="status-label">{{ post.get_post_type_display }}</span>
+        {% if is_draft %}
+          <span class="status-label status-warning">Szkic — widoczny dla autora</span>
+        {% endif %}
+        {% if post.game %}
+          <a class="small text-break" href="{% url 'games:detail' post.game.slug %}">{{ post.game.title }}</a>
+        {% endif %}
+      </div>
+      <h1 class="h2 text-break mb-3">{{ post.title }}</h1>
+      <div class="d-flex flex-wrap gap-2 small quiet">
+        <span>
+          {% if post.author %}
+            <a href="{% url 'accounts:detail' post.author.username %}">{{ post.author.get_display_name }}</a>
+          {% else %}
+            Usunięty użytkownik
+          {% endif %}
+        </span>
+        <time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|date:'d.m.Y, H:i' }}</time>
+        {% if post.edited_at %}
+          <span>Edytowano <time datetime="{{ post.edited_at|date:'c' }}">{{ post.edited_at|date:'d.m.Y, H:i' }}</time></span>
+        {% endif %}
+      </div>
+      {% if post.tags.all %}
+        <ul class="tag-list mt-3 mb-0" aria-label="Tagi posta">
+          {% for tag in post.tags.all %}
+            <li>{{ tag.name }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      <span class="small quiet" aria-label="Polubienia: {{ likes_count }}">👍 {{ likes_count }}</span>
+      <span class="small quiet" aria-label="Negatywne reakcje: {{ dislikes_count }}">👎 {{ dislikes_count }}</span>
+    </header>
+    <div class="text-break">{{ post.body|linebreaks }}</div>
+    {% with media=post.post_media.all %}
+      {% if media %}
+        <div class="row g-3 mt-3" aria-label="Zdjęcia posta">
+          {% for item in media %}
+            {% if item.image %}
+              <div class="col-12 col-md-6">
+                <figure class="mb-0">
+                  <a href="{{ item.image.url }}">
+                    <img class="img-fluid rounded w-100"
+                      src="{{ item.image.url }}"
+                      alt="{% if item.caption %}
+                        {{ item.caption }}
+                      {% else %}
+                        
+                        
+                        
+                        Zdjęcie posta {{ forloop.counter }}
+                      {% endif %}"
+                      loading="lazy"
+                      decoding="async"
+                      style="max-height: 28rem; object-fit: contain;" />
+                  </a>
+                  {% if item.caption %}
+                    <figcaption class="small quiet text-break mt-2">{{ item.caption }}</figcaption>
+                  {% endif %}
+                </figure>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+  </article>
+  {% if can_manage_post %}
+    <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Zarządzanie postem" id="post-management">
+      <a class="btn btn-outline-light" href="{% url 'community:update-post' post.pk %}">Edytuj post</a>
+      {% if is_draft %}
+        <form class="inline-form" action="{% url 'community:publish-post' post.pk %}" method="post">
+          {% csrf_token %}
+          <button class="btn btn-accent" type="submit">Opublikuj</button>
+        </form>
+      {% elif is_published %}
+        <form class="inline-form" action="{% url 'community:unpublish-post' post.pk %}" method="post">
+          {% csrf_token %}
+          <button class="btn btn-outline-light" type="submit">Cofnij publikację</button>
+        </form>
+      {% endif %}
+      <a class="btn btn-outline-danger ms-sm-auto" href="{% url 'community:delete-post' post.pk %}">Usuń post</a>
+    </nav>
+  {% endif %}
+  {% if is_published %}
+    <section id="reactions">
+      <form action="{% url 'community:react-post' post.pk %}" method="post">
+        {% csrf_token %}
+        <button type="submit"
+          name="reaction_type"
+          value="LI"
+          class="btn {% if user_reaction == 'LI' %}
+            
+            
+            
+          btn-success
+
+
+
+          {% else %}
+            
+            
+            
+          btn-outline-success
+
+
+
+          {% endif %}">
+          👍 {{ likes_count }}
+        </button>
+      </form>
+
+      <form action="{% url 'community:react-post' post.pk %}" method="post">
+        {% csrf_token %}
+        <button type="submit"
+          name="reaction_type"
+          value="DI"
+          class="btn {% if user_reaction == 'DI' %}
+            
+            
+            
+          btn-danger
+
+
+
+          {% else %}
+            
+            
+            
+          btn-outline-danger
+
+
+
+          {% endif %}">
+          👎 {{ dislikes_count }}
+        </button>
+      </form>
+    </section>
+  {% endif %}
+  <section class="mt-4" aria-labelledby="comments-heading" id="comments">
+    <h2 class="h4 mb-3" id="comments-heading">Komentarze</h2>
+    <div class="d-grid gap-3">
+      {% for comment in comments %}
+        <article class="surface surface-body" id="comment-{{ comment.pk }}">
+          <header class="d-flex flex-wrap align-items-center gap-2 small mb-2">
+            {% if comment.author %}
+              <a class="fw-semibold text-break" href="{% url 'accounts:detail' comment.author.username %}">{{ comment.author.get_display_name }}</a>
+            {% else %}
+              <span class="quiet">Usunięty użytkownik</span>
+            {% endif %}
+            <time class="quiet" datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:'d.m.Y, H:i' }}</time>
+            {% if comment.edited_at %}
+              <span class="quiet">Edytowano <time datetime="{{ comment.edited_at|date:'c' }}">{{ comment.edited_at|date:'d.m.Y, H:i' }}</time></span>
+            {% endif %}
+          </header>
+          <div class="text-break">{{ comment.body|linebreaksbr }}</div>
+          {% if user.is_authenticated %}
+            {% if comment.author_id == user.pk or user.is_staff %}
+              <a href="{% url 'community:update-comment' comment.pk %}">Edytuj komentarz</a>
+              <a href="{% url 'community:delete-comment' comment.pk %}">Usuń komentarz</a>
+            {% endif %}
+          {% endif %}
+        </article>
+      {% empty %}
+        <p class="surface surface-body quiet mb-0">Nie ma jeszcze komentarzy.</p>
+      {% endfor %}
+    </div>
+
+    {% if is_published %}
+      {% if user.is_authenticated %}
+        <form class="surface surface-body mt-3" method="post" action="{% url 'community:add-comment' post.pk %}#comments">
+          {% csrf_token %}
+          {% include 'includes/form_fields.html' %}
+          <button class="btn btn-accent" type="submit">Dodaj komentarz</button>
+        </form>
+      {% else %}
+        <p class="surface surface-body mt-3 mb-0">Zaloguj się, aby dodać komentarz.</p>
+      {% endif %}
+    {% else %}
+      <p class="small quiet mt-3 mb-0">Komentarze można dodawać po opublikowaniu posta.</p>
+    {% endif %}
+  </section>
+  <a class="d-inline-block mt-3" href="{% url 'community:list' %}">&laquo; Wróć do społeczności</a>
+{% endblock %}

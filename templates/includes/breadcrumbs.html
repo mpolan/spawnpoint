@@ -3,7 +3,15 @@
 <nav class="page-breadcrumbs" aria-label="Ścieżka nawigacji">
   <ol>
     <li><a href="{% url 'home' %}">Start</a></li>
-    {% if route.namespace == 'games' %}
+    {% if route.namespace == 'community' %}
+      {% if route.url_name == 'detail' %}
+        <li><a href="{% url 'community:list' %}">Społeczność</a></li>
+        <li aria-current="page">{{ post.title }}</li>
+      {% elif route.url_name == 'my-posts' %}
+        <li><a href="{% url 'community:list' %}">Społeczność</a></li>
+        <li aria-current="page">Moje posty</li>
+      {% else %}<li aria-current="page">Społeczność</li>{% endif %}
+    {% elif route.namespace == 'games' %}
       {% if route.url_name == 'list' %}<li aria-current="page">Gry</li>{% else %}
         <li><a href="{% url 'games:list' %}">Gry</a></li>
         {% if game %}<li aria-current="page">{{ game.title }}</li>

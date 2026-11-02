@@ -716,7 +716,8 @@ button.description-toggle:hover {
   font-size: 0.9rem;
 }
 
-[id^="game-"] {
+[id^="game-"],
+.page-content :target {
   scroll-margin-top: 1.5rem;
 }
 

@@ -31,11 +31,11 @@
     {% endif %}
   </section>
 
-  <section class="section-block">
+  <section class="section-block" id="coorganizers">
     <h2 class="section-title">Aktywni współorganizatorzy</h2>
     <ul class="collection-list">
       {% for item in coorganizers %}
-        <li class="list-entry">
+        <li class="list-entry" id="coorganizer-{{ item.invitation.pk }}">
           <div class="d-flex flex-wrap justify-content-between gap-3">
             <div><a href="{% url 'accounts:detail' item.invitation.receiver.username %}">{{ item.invitation.receiver.get_display_name }}</a> <span class="quiet">@{{ item.invitation.receiver.username }}</span><p class="quiet small mb-0 mt-1">Rola: {{ item.invitation.get_role_display }}</p></div>
             <div class="d-flex flex-wrap gap-2 align-items-start">
@@ -64,7 +64,7 @@
     </ul>
   </section>
 
-  <section class="section-block">
+  <section class="section-block" id="coorganizer-pending">
     <h2 class="section-title">Oczekujące zaproszenia</h2>
     <ul class="collection-list">
       {% for invitation in sent_requests %}

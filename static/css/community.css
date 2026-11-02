@@ -1,0 +1,115 @@
+.community-tags {
+  border: 1px solid var(--sp-line);
+  border-radius: var(--bs-border-radius);
+  background: var(--sp-inset);
+  min-width: 0;
+}
+
+.community-tags-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  color: var(--sp-text);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.community-tags-heading::-webkit-details-marker {
+  display: none;
+}
+
+.community-tags-heading:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 3px;
+}
+
+.community-tags-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--sp-muted);
+  transform: rotate(-90deg);
+}
+
+.community-tags[open] .community-tags-chevron {
+  transform: none;
+}
+
+.community-tags-count {
+  color: var(--sp-accent);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.community-tags-options {
+  min-width: 0;
+  max-height: 15rem;
+  overflow-y: auto;
+  margin: 0 0.5rem 0.75rem;
+  padding: 0.25rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sp-line) transparent;
+  scrollbar-gutter: stable;
+}
+
+.community-tag-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.2rem;
+  color: var(--sp-muted);
+  cursor: pointer;
+}
+
+.community-tag-option[hidden] {
+  display: none;
+}
+
+.community-tag-option:hover,
+.community-tag-option:focus-within {
+  background: var(--sp-panel);
+  color: var(--sp-text);
+}
+
+.community-tag-option:has(input:checked) {
+  background: var(--sp-panel-raised);
+  color: var(--sp-text);
+}
+
+.community-tag-option input {
+  flex-shrink: 0;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: var(--sp-accent);
+  cursor: pointer;
+}
+
+.community-tag-option span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+.community-tags-search {
+  border-top: 1px solid var(--sp-line);
+  padding: 0.75rem;
+}
+
+.community-tags-search .form-control {
+  font-size: 0.9rem;
+}
+
+.community-tags-empty {
+  padding: 0 1rem 0.75rem;
+  margin: 0;
+}
+
+@media (max-width: 767.98px) {
+  .community-tag-option {
+    min-height: 2.75rem;
+  }
+}

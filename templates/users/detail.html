@@ -18,7 +18,7 @@
     </header>
 
     {% if user.is_authenticated and not is_owner %}
-      <div class="mb-4">
+      <div class="mb-4" id="friend-status">
         {% if friend_request is None or friend_request.status == "CA" %}
           <form class="inline-form" method="post" action="{% url 'accounts:send_friend_request' profile_user.username %}">{% csrf_token %}<button class="btn btn-accent" type="submit">Dodaj do znajomych</button></form>
         {% elif friend_request.status == "PN" %}

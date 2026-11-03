@@ -53,8 +53,8 @@ class Article(models.Model):
                 name="news_article_source_external_unique",
             ),
             models.CheckConstraint(
-                condition=~models.Q(source="MA") | models.Q(title__regex=r"\S"),
-                name="news_manual_title_required",
+                condition=models.Q(title__regex=r"\S"),
+                name="news_article_title_required",
             ),
             models.CheckConstraint(
                 condition=~models.Q(source="MA", status="PU") | models.Q(body__regex=r"\S"),
@@ -72,9 +72,9 @@ class Article(models.Model):
     def clean(self):
         super().clean()
         errors = {}
+        if not self.title or not self.title.strip():
+            errors["title"] = _("Artykuł wymaga tytułu.")
         if self.source == self.SourceType.MANUAL:
-            if not self.title or not self.title.strip():
-                errors["title"] = _("Artykuł ręczny wymaga tytułu.")
             if self.status == self.StatusType.PUBLISHED and (not self.body or not self.body.strip()):
                 errors["body"] = _("Przed publikacją uzupełnij treść artykułu.")
         if self.source == self.SourceType.STEAM:

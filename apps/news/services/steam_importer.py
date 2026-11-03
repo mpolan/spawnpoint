@@ -82,7 +82,7 @@ def sync_steam_news(app_id: int) -> list[Article]:
             summary = clean_steam_content(data.get("contents", ""))[:500]
             body = clean_steam_content(data.get("contents", ""))
             status = Article.StatusType.PUBLISHED
-            published_at = None
+            published_at = timezone.now()
             source = Article.SourceType.STEAM
             external_id = data["gid"].strip()
             source_url = data["url"].strip()

@@ -55,4 +55,4 @@ class ArticleListView(ListView):
         if games_q:
             queryset = queryset.filter(game__slug__in=games_q)
 
-        return queryset
+        return queryset.order_by("-source_published_at")

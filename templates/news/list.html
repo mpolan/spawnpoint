@@ -22,6 +22,17 @@
   <div class="news-layout">
   <div class="news-results">
   <div class="d-grid gap-3">
+  {% if is_paginated %}
+    <nav class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4" aria-label="Strony aktualności">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+      {% endif %}
+      <span class="small quiet">Strona {{ page_obj.number }} z {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+      {% endif %}
+    </nav>
+  {% endif %}
     {% for article in articles %}
       <article class="surface surface-body">
         <header>
@@ -39,8 +50,8 @@
             {% if article.author %}
               <span>{{ article.author.get_display_name }}</span>
             {% endif %}
-            {% if article.published_at %}
-              <span>Opublikowano <time datetime="{{ article.published_at|date:'c' }}">{{ article.published_at|date:'d.m.Y, H:i' }}</time></span>
+            {% if article.source_published_at %}
+              <span>Opublikowano <time datetime="{{ article.source_published_at|date:'c' }}">{{ article.source_published_at|date:'d.m.Y, H:i' }}</time></span>
             {% else %}
               <span>Dodano <time datetime="{{ article.created_at|date:'c' }}">{{ article.created_at|date:'d.m.Y, H:i' }}</time></span>
             {% endif %}

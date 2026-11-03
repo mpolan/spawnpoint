@@ -1,4 +1,14 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/community.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/news.css' %}" />
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/community-tags.js' %}" defer></script>
+{% endblock %}
 
 {% block title %}Aktualności{% endblock %}
 
@@ -8,6 +18,9 @@
     <p>Premiery, aktualizacje i wiadomości ze świata gier.</p>
   </header>
 
+  <p class="small quiet mb-3" role="status">Liczba aktualności: {{ paginator.count }}</p>
+  <div class="news-layout">
+  <div class="news-results">
   <div class="d-grid gap-3">
     {% for article in articles %}
       <article class="surface surface-body">
@@ -45,7 +58,7 @@
         {% endif %}
       </article>
     {% empty %}
-      <p class="surface surface-body quiet mb-0">{% if user.is_staff %}Brak artykułów.{% else %}Nie ma jeszcze opublikowanych aktualności.{% endif %}</p>
+      <p class="surface surface-body quiet mb-0">{% if has_filters %}Nie znaleziono aktualności spełniających wybrane kryteria. Zmień filtry lub je wyczyść.{% elif user.is_staff %}Brak artykułów.{% else %}Nie ma jeszcze opublikowanych aktualności.{% endif %}</p>
     {% endfor %}
   </div>
 
@@ -60,4 +73,45 @@
       {% endif %}
     </nav>
   {% endif %}
+  </div>
+
+  <aside class="news-sidebar surface surface-body" aria-labelledby="news-filters-heading">
+    <h2 class="h5 mb-3" id="news-filters-heading">Filtry</h2>
+    <form method="get" action="{% url 'news:list' %}" role="search">
+      <label class="form-label" for="news-query">Szukaj aktualności</label>
+      <input class="form-control mb-3" type="search" id="news-query" name="q" value="{{ q_value }}" placeholder="Tytuł lub treść" />
+
+      <details class="community-tags mb-3" data-tag-filter open>
+        <summary class="community-tags-heading">
+          <span>Gry</span>
+          <span class="community-tags-count" data-tag-count hidden aria-live="polite"></span>
+          <svg class="community-tags-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <fieldset class="community-tags-options">
+          <legend class="visually-hidden">Filtruj aktualności według gier</legend>
+          {% for game in games %}
+            <label class="community-tag-option" data-tag-option>
+              <input type="checkbox" name="game" value="{{ game.slug }}"{% if game.slug in games_value %} checked{% endif %} />
+              <span>{{ game.title }} <span class="quiet">({{ game.article_count }})</span></span>
+            </label>
+          {% empty %}
+            <p class="small quiet mb-0">Brak gier z aktualnościami.</p>
+          {% endfor %}
+        </fieldset>
+        <p class="community-tags-empty small quiet" data-tag-empty hidden>Nie znaleziono gier.</p>
+        <div class="community-tags-search" data-tag-search-wrapper hidden>
+          <label class="visually-hidden" for="news-game-search">Wyszukaj gry na liście filtrów</label>
+          <input class="form-control" id="news-game-search" type="search" placeholder="Wyszukaj gry" autocomplete="off" data-tag-search />
+        </div>
+      </details>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-accent" type="submit">Szukaj</button>
+        {% if has_filters %}
+          <a class="btn btn-outline-light" href="{% url 'news:list' %}">Wyczyść</a>
+        {% endif %}
+      </div>
+    </form>
+  </aside>
+  </div>
 {% endblock %}

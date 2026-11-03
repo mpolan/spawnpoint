@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ article.title }} | Aktualności{% endblock %}
+
+{% block content %}
+  <article class="surface surface-body">
+    <header class="mb-4">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="status-label">{{ article.get_source_display }}</span>
+        {% if article.status == 'DR' %}
+          <span class="status-label status-warning">Szkic</span>
+        {% endif %}
+        {% if article.game %}
+          <a class="small text-break" href="{% url 'games:detail' article.game.slug %}">{{ article.game.title }}</a>
+        {% endif %}
+      </div>
+      <h1 class="h2 text-break mb-3">{{ article.title }}</h1>
+      <div class="d-flex flex-wrap gap-2 small quiet">
+        {% if article.author %}
+          <span>{{ article.author.get_display_name }}</span>
+        {% endif %}
+        {% if article.published_at %}
+          <span>Opublikowano <time datetime="{{ article.published_at|date:'c' }}">{{ article.published_at|date:'d.m.Y, H:i' }}</time></span>
+        {% else %}
+          <span>Dodano <time datetime="{{ article.created_at|date:'c' }}">{{ article.created_at|date:'d.m.Y, H:i' }}</time></span>
+        {% endif %}
+      </div>
+    </header>
+    {% if article.summary %}
+      <div class="text-break mb-4">{{ article.summary|linebreaks }}</div>
+    {% endif %}
+    <div class="text-break">{{ article.body|linebreaks }}</div>
+    {% if article.source_url %}
+      <p class="text-break mt-4 mb-0">
+        <a href="{{ article.source_url }}">Źródło: {{ article.source_name|default:article.get_source_display }}</a>
+      </p>
+    {% endif %}
+  </article>
+  <a class="btn btn-outline-light mt-3" href="{% url 'news:list' %}">Wróć do aktualności</a>
+{% endblock %}

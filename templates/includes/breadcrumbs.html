@@ -4,7 +4,12 @@
   <ol>
     <li><a href="{% url 'home' %}">Start</a></li>
     {% if route.namespace == 'news' %}
-      <li aria-current="page">Aktualności</li>
+      {% if route.url_name == 'detail' %}
+        <li><a href="{% url 'news:list' %}">Aktualności</a></li>
+        <li aria-current="page">{{ article.title }}</li>
+      {% else %}
+        <li aria-current="page">Aktualności</li>
+      {% endif %}
     {% elif route.namespace == 'community' %}
       {% if route.url_name == 'detail' %}
         <li><a href="{% url 'community:list' %}">Społeczność</a></li>

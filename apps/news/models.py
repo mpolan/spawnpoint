@@ -18,7 +18,7 @@ class Article(models.Model):
 
     #* Dane Z API:
     class SourceType(models.TextChoices):
-        MANUAL = "MA", _("Ręczne")
+        MANUAL = "MA", _("SpawnPoint")
         STEAM = "ST", _("Steam")
 
     source = models.CharField(choices=SourceType.choices, default=SourceType.MANUAL, max_length=2)

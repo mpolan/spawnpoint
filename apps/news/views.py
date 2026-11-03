@@ -1,5 +1,6 @@
-from django.views.generic import ListView
+from django.views.generic import ListView, DetailView
 from django.db.models import Count, Q
+from django.db.models.functions import Coalesce
 
 from apps.games.models import Game
 
@@ -55,4 +56,26 @@ class ArticleListView(ListView):
         if games_q:
             queryset = queryset.filter(game__slug__in=games_q)
 
-        return queryset.order_by("-source_published_at")
+        return queryset.order_by(
+            Coalesce("source_published_at", "published_at").desc(nulls_last=True),
+            "-pk",
+        )
+
+
+class ArticleDetailView(DetailView):
+    template_name='news/detail.html'
+    model = Article
+    context_object_name='article'
+
+    def get_queryset(self):
+        queryset = super().get_queryset().select_related("author", "game")
+        queryset = queryset.filter(source=Article.SourceType.MANUAL)
+        if self.request.user.is_staff:
+            return queryset
+        if self.request.user.is_authenticated:
+            queryset = queryset.filter(
+                Q(status=Article.StatusType.PUBLISHED) | Q(author=self.request.user)
+            )
+        else:
+            queryset = queryset.filter(status=Article.StatusType.PUBLISHED)
+        return queryset

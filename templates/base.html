@@ -22,6 +22,7 @@
           <button class="btn btn-outline-light nav-toggle" type="button" aria-controls="site-navigation" aria-expanded="false" hidden>Menu</button>
           <div class="nav-menu" id="site-navigation">
           <div class="site-nav">
+            <a class="nav-link{% if request.resolver_match.namespace == 'news' %} active{% endif %}" {% if request.resolver_match.namespace == 'news' %}aria-current="location"{% endif %} href="{% url 'news:list' %}">Aktualności</a>
             <a class="nav-link{% if request.resolver_match.namespace == 'community' %} active{% endif %}" {% if request.resolver_match.namespace == 'community' %}aria-current="location"{% endif %} href="{% url 'community:list' %}">Społeczność</a>
             <a class="nav-link{% if request.resolver_match.namespace == 'games' %} active{% endif %}" {% if request.resolver_match.namespace == 'games' %}aria-current="location"{% endif %} href="{% url 'games:list' %}">Gry</a>
             <a class="nav-link{% if request.resolver_match.namespace == 'events' and request.resolver_match.url_name != 'calendar' and request.resolver_match.url_name != 'my-registrations' %} active{% endif %}" {% if request.resolver_match.namespace == 'events' and request.resolver_match.url_name != 'calendar' and request.resolver_match.url_name != 'my-registrations' %}aria-current="location"{% endif %} href="{% url 'events:list' %}">Wydarzenia</a>

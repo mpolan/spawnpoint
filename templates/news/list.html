@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Aktualności{% endblock %}
+
+{% block content %}
+  <header class="page-heading">
+    <h1>Aktualności</h1>
+    <p>Premiery, aktualizacje i wiadomości ze świata gier.</p>
+  </header>
+
+  <div class="d-grid gap-3">
+    {% for article in articles %}
+      <article class="surface surface-body">
+        <header>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="status-label">{{ article.get_source_display }}</span>
+            {% if user.is_staff %}
+              <span class="status-label{% if article.status == 'DR' %} status-warning{% endif %}">{{ article.get_status_display }}</span>
+            {% endif %}
+            {% if article.game %}
+              <a class="small text-break" href="{% url 'games:detail' article.game.slug %}">{{ article.game.title }}</a>
+            {% endif %}
+          </div>
+          <h2 class="h4 text-break mb-2">{{ article.title }}</h2>
+          <div class="d-flex flex-wrap gap-2 small quiet mb-3">
+            {% if article.author %}
+              <span>{{ article.author.get_display_name }}</span>
+            {% endif %}
+            {% if article.published_at %}
+              <span>Opublikowano <time datetime="{{ article.published_at|date:'c' }}">{{ article.published_at|date:'d.m.Y, H:i' }}</time></span>
+            {% else %}
+              <span>Dodano <time datetime="{{ article.created_at|date:'c' }}">{{ article.created_at|date:'d.m.Y, H:i' }}</time></span>
+            {% endif %}
+          </div>
+        </header>
+        {% if article.summary %}
+          <p class="text-break mb-0">{{ article.summary|linebreaksbr }}</p>
+        {% elif article.body %}
+          <p class="text-break mb-0">{{ article.body|truncatechars:500|linebreaksbr }}</p>
+        {% endif %}
+        {% if article.source_url %}
+          <p class="text-break mt-3 mb-0">
+            <a href="{{ article.source_url }}">Czytaj w źródle: {{ article.source_name|default:article.get_source_display }}<span class="visually-hidden"> — {{ article.title }}</span></a>
+          </p>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p class="surface surface-body quiet mb-0">{% if user.is_staff %}Brak artykułów.{% else %}Nie ma jeszcze opublikowanych aktualności.{% endif %}</p>
+    {% endfor %}
+  </div>
+
+  {% if is_paginated %}
+    <nav class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4" aria-label="Strony aktualności">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.previous_page_number %}">&laquo; Poprzednia</a>
+      {% endif %}
+      <span class="small quiet">Strona {{ page_obj.number }} z {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-outline-light" href="{% querystring page=page_obj.next_page_number %}">Następna &raquo;</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}

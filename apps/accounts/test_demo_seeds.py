@@ -20,6 +20,7 @@ from apps.events.permissions import can_assign_coorganizer_role, can_manage_coor
 from apps.games.management.commands.seed_reviews import presentation_games
 from apps.games.models import Game, GameFollow, Review, Genre, Platform, PlatformFamily
 from apps.notifications.models import Notification
+from apps.community.models import Comment, Post, PostMedia, PostReaction, Tag
 
 
 @override_settings(DEBUG=True, PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -57,6 +58,8 @@ class DemoSeedTests(TestCase):
         self.assertEqual({row.notification_type for row in latest}, {"FR", "CR", "ER"})
         self.assertTrue(all(not row.is_read for row in latest))
         self.assertEqual(Notification.objects.filter(recipient=michal).count(), 3)
+        self.assertEqual(Post.objects.count(), 50)
+        self.assertEqual(Comment.objects.count(), 53)
         for row in Notification.objects.all():
             resolve(urlsplit(row.url).path)
             row.full_clean()
@@ -102,7 +105,7 @@ class DemoSeedTests(TestCase):
         michal.save(update_fields=["password"])
         own_review = Review.objects.create(user=michal, game=Game.objects.first(), rating=3, body="Moja recenzja z prezentacji")
         other_notification = Notification.objects.create(recipient=outsider, notification_type="GN", message="Własne dane", url="/")
-        models = (User, Event, EventOccurrence, EventRegistration, FriendRequest, EventCoOrganizer, Review, Notification, GameFollow)
+        models = (User, Event, EventOccurrence, EventRegistration, FriendRequest, EventCoOrganizer, Review, Notification, GameFollow, Post, Comment, PostReaction, Tag)
         ids = {model: set(model.objects.values_list("pk", flat=True)) for model in models}
         Notification.objects.filter(recipient=michal).update(is_read=True)
         FriendRequest.objects.filter(receiver=michal, sender__username="kasia").update(status="AC")
@@ -169,6 +172,18 @@ class DemoSeedTests(TestCase):
         before = list(Game.objects.filter(igdb_id__isnull=False).order_by("pk").values())
         old_user_ids = set(User.objects.values_list("pk", flat=True))
         permissions = set(Permission.objects.values_list("pk", flat=True))
+        old_post = Post.objects.create(author=outsider, title="Old community post", body="Old body", post_type="DI")
+        orphan_post = Post.objects.create(author=None, title="Orphan post", body="Orphan body", post_type="DI")
+        Comment.objects.create(post=old_post, author=outsider, body="Old comment")
+        Comment.objects.create(post=orphan_post, author=None, body="Orphan comment")
+        PostMedia.objects.create(post=old_post, image="posts/media/old.png")
+        PostReaction.objects.create(post=old_post, user=outsider, reaction_type="LI")
+        old_tag = Tag.objects.create(name="Old community tag", slug="old-community-tag")
+        old_post.tags.add(old_tag)
+        old_community_ids = {
+            model: set(model.objects.values_list("pk", flat=True))
+            for model in (Post, Comment, PostMedia, PostReaction, Tag)
+        }
 
         self.seed(clear=True)
 
@@ -189,13 +204,27 @@ class DemoSeedTests(TestCase):
         self.assertTrue(User.objects.get(username="michal").check_password("demo123"))
         self.assertTrue(User.objects.get(username="admin").check_password("admin"))
         self.assertTrue(Notification.objects.filter(recipient__username="michal", is_read=False).exists())
+        for model, old_ids in old_community_ids.items():
+            self.assertFalse(model.objects.filter(pk__in=old_ids).exists())
+        self.assertEqual(Post.objects.count(), 50)
+        self.assertEqual(Comment.objects.count(), 53)
+        self.assertEqual(PostReaction.objects.count(), 93)
+        self.assertFalse(PostMedia.objects.exists())
+        self.assertEqual(Post.objects.filter(author=None).count(), 1)
+        self.assertFalse(Comment.objects.filter(author=None).exists())
+
+        self.seed(clear=True)
+        self.assertEqual(Post.objects.count(), 50)
+        self.assertEqual(Comment.objects.count(), 53)
+        self.assertEqual(PostReaction.objects.count(), 93)
+        self.assertEqual(list(Game.objects.order_by("pk").values()), before)
 
     def test_clear_rolls_back_if_reseeding_fails(self):
         self.seed()
-        models = (User, Event, EventOccurrence, EventRegistration, FriendRequest, EventCoOrganizer, Review, Notification, GameFollow, Group)
+        models = (User, Event, EventOccurrence, EventRegistration, FriendRequest, EventCoOrganizer, Review, Notification, GameFollow, Group, Post, Comment, PostReaction, Tag)
         before = {model: list(model.objects.order_by("pk").values()) for model in models}
         manual = Game.objects.create(title="Keep on failure", slug="keep-on-failure")
-        with patch("apps.games.management.commands.seed_reviews.Command.handle", side_effect=CommandError("Test failure")):
+        with patch("apps.community.management.commands.seed_posts.Command.handle", side_effect=CommandError("Test failure")):
             with self.assertRaisesMessage(CommandError, "Test failure"):
                 self.seed(clear=True)
         for model in models:

@@ -69,6 +69,8 @@ class Command(BaseCommand):
         # Serialize concurrent seed runs using the shared marker tag.
         Tag.objects.select_for_update().get(pk=marker.pk)
         created_count = 0
+        comment_count = 0
+        created_comments = 0
         now = timezone.now()
         for topic_index, (igdb_id, name, focus, achievement, tag_names) in enumerate(TOPICS):
             tags = [marker]
@@ -101,6 +103,7 @@ class Command(BaseCommand):
                     post.body = body
                     post.post_type = post_type
                     post.status = Post.StatusType.DRAFT if draft else Post.StatusType.PUBLISHED
+                    post.edited_at = None
                     post.full_clean(exclude=["author"] if post.author is None else None)
                     post.save()
                     created_at = now - timedelta(hours=index * 7 + 1)
@@ -115,10 +118,12 @@ class Command(BaseCommand):
                         comment, created = Comment.objects.get_or_create(
                             post=post, author=commenter, body=COMMENT_BODIES[comment_index],
                         )
-                        if created:
-                            Comment.objects.filter(pk=comment.pk).update(
-                                created_at=created_at + timedelta(minutes=10 * (comment_index + 1)),
-                            )
+                        comment_date = created_at + timedelta(minutes=10 * (comment_index + 1))
+                        Comment.objects.filter(pk=comment.pk).update(
+                            created_at=comment_date, updated_at=comment_date, edited_at=None,
+                        )
+                        comment_count += 1
+                        created_comments += int(created)
                     for reaction_index in range(index % 6):
                         reactor = users[AUTHORS[(index + reaction_index + 1) % len(AUTHORS)]]
                         PostReaction.objects.update_or_create(
@@ -128,5 +133,6 @@ class Command(BaseCommand):
                         )
         self.stdout.write(self.style.SUCCESS(
             f"Posty demo: 50 (nowych: {created_count}), opublikowane: 40, szkice: 10. "
-            "Ponowne uruchomienie przywraca treść i status wpisów demo."
+            f"Komentarze demo: {comment_count} (nowych: {created_comments}). "
+            "Ponowne uruchomienie przywraca treść i status wpisów demo oraz daty wpisów i komentarzy."
         ))

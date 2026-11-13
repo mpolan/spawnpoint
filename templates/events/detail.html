@@ -120,6 +120,9 @@
         <form class="inline-form" action="{% url 'events:unpublish' event.slug %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Cofnij publikację</button></form>
       {% endif %}
       {% if can_manage_coorganizers %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:coorganizer-manage' event.slug %}">Zarządzaj współorganizatorami</a>{% endif %}
+      {% if can_cancel_event %}
+        <form class="inline-form" action="{% url 'events:cancel-event' event.slug %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Anuluj wszystkie terminy</button></form>
+      {% endif %}
       {% if can_delete %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:delete-event' event.pk %}">Usuń wydarzenie</a>{% endif %}
     </div>
   </section>

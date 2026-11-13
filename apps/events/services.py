@@ -1,7 +1,7 @@
 from django.utils import timezone
 from django.db import transaction
 
-from .models import Event, EventCoOrganizer
+from .models import Event, EventCoOrganizer, EventRegistration
 from .permissions import (
     can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role,
     can_cancel_coorganizer_invitation,
@@ -11,6 +11,61 @@ from django.urls import reverse
 from apps.accounts.models import User
 from apps.notifications.services import create_notification
 from apps.notifications.models import Notification
+
+
+def notify_occurrence_participants(occurrence, actor, notification_type, message):
+    recipient_ids = occurrence.registrations.filter(
+        status=EventRegistration.StatusType.REGISTERED,
+    ).values_list("user_id", flat=True)
+    url = reverse("events:detail", kwargs={"slug": occurrence.event.slug})
+    recipients = User.objects.filter(pk__in=recipient_ids).exclude(pk=actor.pk)
+    for recipient in recipients:
+        create_notification(
+            recipient=recipient,
+            actor=actor,
+            notification_type=notification_type,
+            message=message[:250],
+            url=f"{url}#occurrence-{occurrence.pk}",
+        )
+
+
+def notify_event_cancelled(event, actor):
+    recipient_ids = EventRegistration.objects.filter(
+        occurrence__event=event,
+        status=EventRegistration.StatusType.REGISTERED,
+    ).values_list("user_id", flat=True)
+    recipients = User.objects.filter(pk__in=recipient_ids).exclude(pk=actor.pk)
+    for recipient in recipients:
+        create_notification(
+            recipient=recipient,
+            actor=actor,
+            notification_type=Notification.NotificationType.EVENT_CANCELLED,
+            message=f"Anulowano wszystkie terminy wydarzenia: {event.title}."[:250],
+            url=reverse("events:detail", kwargs={"slug": event.slug}),
+        )
+
+
+def notify_coorganizer_edit(event, actor, action="edytował wydarzenie"):
+    if actor.pk == event.organizer_id:
+        return
+    coorganizer_ids = set(event.coorganizer_invitations.filter(
+        status=EventCoOrganizer.InvitationStatus.ACCEPTED,
+    ).values_list("receiver_id", flat=True))
+    if actor.pk not in coorganizer_ids:
+        return
+    recipients = User.objects.filter(
+        pk__in=coorganizer_ids | {event.organizer_id},
+    ).exclude(pk=actor.pk)
+    for recipient in recipients:
+        create_notification(
+            recipient=recipient,
+            actor=actor,
+            notification_type=Notification.NotificationType.EVENT_UPDATED,
+            message=f"{actor.get_display_name()[:80]} {action}: {event.title}."[:250],
+            url=reverse("events:detail", kwargs={"slug": event.slug}),
+        )
+
+
 class EventCoOrganizerError(Exception):
     pass
 

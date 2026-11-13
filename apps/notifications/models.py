@@ -12,6 +12,10 @@ class Notification(models.Model):
         COORGANIZER_ACCEPTED = "CA", _("Zaakceptowanie zaproszenia do współorganizowania wydarzenia")
 
         EVENT_CANCELLED = "EC", _("Anulowanie wydarzenia")
+        OCCURRENCE_TIME_CHANGED = "OT", _("Zmiana daty lub godziny terminu")
+        OCCURRENCE_LOCATION_CHANGED = "OL", _("Zmiana lokalizacji terminu")
+        OCCURRENCE_CANCELLED = "OC", _("Anulowanie terminu")
+        EVENT_UPDATED = "EU", _("Edycja wydarzenia przez współorganizatora")
         EVENT_REMINDER = "ER", _("Przypomnienie o wydarzeniu")
 
         PRICE_DROP = "PD", _("Spadek ceny gry")

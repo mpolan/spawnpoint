@@ -38,6 +38,9 @@ body.app-body {
   display: flex;
   flex-direction: column;
   background: var(--sp-bg);
+  background-image: url("../images/backgrounds/stars.svg");
+  background-size: 1000px 900px;
+  background-position: center top;
   color: var(--sp-text);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.6;
@@ -59,6 +62,7 @@ textarea:focus-visible {
 
 .site-header {
   background: var(--sp-inset);
+  background-image: url("../images/backgrounds/sparkles.svg");
   border-bottom: 1px solid var(--sp-line);
 }
 
@@ -82,16 +86,11 @@ textarea:focus-visible {
   color: #fff;
 }
 
-.brand-mark {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  place-items: center;
-  border: 1px solid var(--sp-accent);
-  color: var(--sp-accent);
-  font-size: 0.68rem;
-  font-weight: 750;
-  letter-spacing: 0.04em;
+.brand-logo {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
 }
 
 .site-nav,
@@ -161,6 +160,7 @@ textarea:focus-visible {
   flex: 1;
   padding-top: clamp(1.5rem, 4vw, 3rem);
   padding-bottom: 3rem;
+  background-image: linear-gradient(90deg, transparent, var(--sp-bg) 2rem, var(--sp-bg) calc(100% - 2rem), transparent);
 }
 
 .page-content {
@@ -207,6 +207,23 @@ textarea:focus-visible {
 
 .page-heading {
   margin-bottom: 1.5rem;
+}
+
+.page-heading,
+.game-detail .detail-hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.page-heading::before,
+.game-detail .detail-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("../images/backgrounds/sparkles.svg") repeat;
+  mask-image: linear-gradient(90deg, transparent 35%, #000);
 }
 
 .page-heading h1,
@@ -1158,6 +1175,7 @@ button.description-toggle:hover {
 }
 
 .site-footer {
+  background: var(--sp-inset);
   padding: 1rem 0;
   border-top: 1px solid var(--sp-line);
   color: var(--sp-muted);

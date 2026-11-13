@@ -461,7 +461,8 @@ textarea::placeholder {
 }
 
 .page-content>article,
-.page-content section>article {
+.page-content section>article,
+.page-content .review-list>article {
   margin-bottom: 0.8rem;
   padding: 1rem 1.15rem;
   background: var(--sp-panel);
@@ -725,18 +726,9 @@ button.description-toggle:hover {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  max-height: 22rem;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-color: var(--sp-line) var(--sp-panel);
   padding: 0.25rem;
   margin: 0;
   list-style: none;
-}
-
-.addon-list:focus-visible {
-  outline: 2px solid var(--sp-accent);
-  outline-offset: 3px;
 }
 
 .addon-entry {
@@ -1294,4 +1286,170 @@ button.description-toggle:hover {
   margin: 0.4rem 0 0;
   color: var(--sp-muted);
   font-size: 0.8rem;
+}
+
+.game-score {
+  color: var(--sp-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.game-score strong {
+  color: var(--sp-accent);
+  font-size: 1.1rem;
+}
+
+.rating-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1.5rem;
+  padding: 1.25rem;
+  background: var(--sp-panel);
+  border-radius: var(--bs-border-radius);
+}
+
+.rating-grid dt {
+  margin-bottom: 0.5rem;
+  color: var(--sp-muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.rating-grid dd {
+  margin: 0;
+}
+
+.rating-grid strong {
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating-count {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--sp-muted);
+  font-size: 0.8rem;
+}
+
+/* Accepted game ratings and post detail styles. */
+.game-detail > .game-ratings-section {
+  margin-top: clamp(2rem, 4vw, 3rem);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.post-detail {
+  --sp-line: #39423b;
+  max-width: 54rem;
+  overflow-wrap: anywhere;
+}
+
+.page-content > .post-detail {
+  margin-block: 0;
+}
+
+.post-detail h1,
+.post-detail h2,
+.post-detail h3,
+.post-detail h4 {
+  line-height: 1.25;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.post-detail #comments > h2 {
+  margin-top: 0;
+  font-size: 1.5rem;
+}
+
+.post-detail .reading-body {
+  max-width: 72ch;
+  line-height: 1.75;
+}
+
+.post-detail .reading-body > :last-child {
+  margin-bottom: 0;
+}
+
+.post-detail .surface {
+  border: 0;
+}
+
+.post-detail .tag-list {
+  gap: 0.25rem 0.75rem;
+}
+
+.post-detail .tag-list li {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.post-detail .btn:not(.btn-sm):not(.btn-lg) {
+  --bs-btn-font-size: 0.9rem;
+  --bs-btn-padding-y: 0.5rem;
+  --bs-btn-padding-x: 0.9rem;
+}
+
+.post-detail .btn {
+  line-height: 1.4;
+}
+
+.post-detail input::placeholder,
+.post-detail textarea::placeholder {
+  opacity: 1;
+}
+
+.post-detail .comment-list {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.post-detail .comment-entry {
+  padding-left: 1rem;
+  border-left: 2px solid var(--sp-line);
+  overflow-wrap: anywhere;
+}
+
+.post-detail .comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.post-detail .reaction-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.post-detail .reaction-bar form {
+  margin: 0;
+}
+
+.post-detail .reaction-bar .btn {
+  --bs-btn-color: var(--sp-muted);
+  --bs-btn-border-color: var(--sp-line);
+  --bs-btn-hover-color: var(--sp-text);
+  --bs-btn-hover-bg: var(--sp-panel-raised);
+  --bs-btn-hover-border-color: var(--sp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.post-detail .reaction-bar .btn[aria-pressed="true"] {
+  color: var(--sp-text);
+  background: var(--sp-panel-raised);
+  border-color: var(--sp-accent);
+}
+
+.post-detail .post-media-image {
+  display: block;
+  width: 100%;
+  max-height: 32rem;
+  object-fit: contain;
+  background: var(--sp-inset);
+  border-radius: var(--bs-border-radius);
 }

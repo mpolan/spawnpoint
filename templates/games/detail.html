@@ -65,7 +65,7 @@
     {% if game.expansions.all %}
       <section class="section-block">
         <h2 class="section-title" id="game-expansions">Rozszerzenia</h2>
-        <ul class="addon-list" tabindex="0" aria-label="Rozszerzenia gry {{ game.title }}">
+        <ul class="addon-list" id="game-expansions-list" data-list-limit="4" aria-label="Rozszerzenia gry {{ game.title }}">
           {% for addon in game.expansions.all %}
             <li class="addon-entry">
               {% if addon.igdb_cover_id %}<img class="addon-cover" width="48" height="72" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_small/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />{% endif %}
@@ -73,13 +73,14 @@
             </li>
           {% endfor %}
         </ul>
+        <button class="btn btn-outline-light mt-2" type="button" data-list-toggle="game-expansions-list" data-list-label="Pokaż wszystkie" aria-controls="game-expansions-list" aria-expanded="false" hidden>Pokaż wszystkie</button>
       </section>
     {% endif %}
 
     {% if game.dlcs.all %}
       <section class="section-block">
         <h2 class="section-title" id="game-dlcs">DLC</h2>
-        <ul class="addon-list" tabindex="0" aria-label="DLC gry {{ game.title }}">
+        <ul class="addon-list" id="game-dlcs-list" data-list-limit="4" aria-label="DLC gry {{ game.title }}">
           {% for addon in game.dlcs.all %}
             <li class="addon-entry">
               {% if addon.igdb_cover_id %}<img class="addon-cover" width="48" height="72" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_small/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />{% endif %}
@@ -87,16 +88,21 @@
             </li>
           {% endfor %}
         </ul>
+        <button class="btn btn-outline-light mt-2" type="button" data-list-toggle="game-dlcs-list" data-list-label="Pokaż wszystkie" aria-controls="game-dlcs-list" aria-expanded="false" hidden>Pokaż wszystkie</button>
       </section>
     {% endif %}
 
-    <section class="section-block">
+    <section class="section-block game-ratings-section">
       <h2 class="section-title" id="game-ratings">Oceny</h2>
-      <div class="surface surface-body">
-        {% if game.igdb_aggregated_rating is not None %}<p>Ocena krytyków IGDB: <strong>{{ game.igdb_aggregated_rating }}/100</strong> ({{ game.igdb_aggregated_rating_count }} ocen)</p>{% endif %}
-        {% if game.igdb_rating is not None %}<p>Ocena graczy IGDB: <strong>{{ game.igdb_rating }}/100</strong> ({{ game.igdb_rating_count }} ocen)</p>{% endif %}
-        {% if avg_rating is not None %}<p class="mb-0">Średnia ocen społeczności: <strong>{{ avg_rating }}/5</strong></p>{% else %}<p class="mb-0 quiet">Gra nie ma jeszcze ocen społeczności.</p>{% endif %}
-      </div>
+      <dl class="rating-grid">
+        {% if game.igdb_aggregated_rating is not None %}
+          <div><dt>Krytycy IGDB</dt><dd><strong>{{ game.igdb_aggregated_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_aggregated_rating_count }} ocen</span></dd></div>
+        {% endif %}
+        {% if game.igdb_rating is not None %}
+          <div><dt>Gracze IGDB</dt><dd><strong>{{ game.igdb_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_rating_count }} ocen</span></dd></div>
+        {% endif %}
+        <div><dt>Społeczność SpawnPoint</dt><dd>{% if avg_rating is not None %}<strong>{{ avg_rating|floatformat:1 }}</strong><span class="quiet"> /5</span>{% else %}<span class="quiet">Brak ocen</span>{% endif %}</dd></div>
+      </dl>
     </section>
 
     {% if user_wrote_review %}
@@ -115,6 +121,7 @@
 
     <section class="section-block">
       <h2 class="section-title" id="game-reviews">Recenzje</h2>
+      <div class="review-list" id="game-reviews-list" data-list-limit="3">
       {% for review in reviews %}
         {% if not user_review == review %}
           <article class="review-entry" id="review-{{ review.pk }}">
@@ -126,6 +133,8 @@
       {% empty %}
         <p class="quiet">Brak recenzji tej gry.</p>
       {% endfor %}
+      </div>
+      <button class="btn btn-outline-light mt-2" type="button" data-list-toggle="game-reviews-list" data-list-label="Pokaż pozostałe" data-list-count="remaining" aria-controls="game-reviews-list" aria-expanded="false" hidden>Pokaż pozostałe</button>
       {% if user.is_authenticated and not user_wrote_review %}
         <form class="surface surface-body mt-3" action="{% url 'games:review' game.slug %}#game-reviews" method="post">
           {% csrf_token %}

@@ -97,6 +97,7 @@
           <div>
             <h2><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></h2>
             {% if game.release_date %}<p class="quiet small">Premiera: {{ game.release_date|date:"d.m.Y" }}</p>{% endif %}
+            {% if game.igdb_rating is not None %}<p class="game-score small"><strong>{{ game.igdb_rating|floatformat:0 }}</strong>/100 <span class="quiet">IGDB</span></p>{% endif %}
             {% if game.description %}<p class="small">{{ game.description|truncatewords:22 }}</p>{% endif %}
             {% if game.developer %}<p class="small quiet mb-1">Studio: {{ game.developer }}</p>{% endif %}
             {% if game.publisher %}<p class="small quiet mb-1">Wydawca: {{ game.publisher }}</p>{% endif %}

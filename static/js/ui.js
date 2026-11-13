@@ -79,3 +79,38 @@ if (descriptionButton) {
     descriptionButton.textContent = collapsed ? "Pokaż więcej" : "Pokaż mniej";
   });
 }
+
+for (const list of document.querySelectorAll(".game-detail [data-list-limit]")) {
+  const button = document.querySelector(`[data-list-toggle="${list.id}"]`);
+  const limit = Number(list.dataset.listLimit);
+  const items = Array.from(list.children);
+  if (!button || items.length <= limit) continue;
+
+  const count = button.dataset.listCount === "remaining" ? items.length - limit : items.length;
+  const collapsedLabel = `${button.dataset.listLabel} (${count})`;
+
+  const setExpanded = (expanded) => {
+    for (const [index, item] of items.entries()) {
+      item.hidden = !expanded && index >= limit;
+    }
+    button.setAttribute("aria-expanded", String(expanded));
+    button.textContent = expanded ? "Zwiń listę" : collapsedLabel;
+  };
+
+  // Keep direct links to reviews reachable when their list starts collapsed.
+  const revealTarget = () => {
+    const target = items.find((item) => item.id && `#${item.id}` === window.location.hash);
+    if (target?.hidden) {
+      setExpanded(true);
+      target.scrollIntoView({ block: "start" });
+    }
+  };
+
+  setExpanded(false);
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    setExpanded(button.getAttribute("aria-expanded") !== "true");
+  });
+  window.addEventListener("hashchange", revealTarget);
+  revealTarget();
+}

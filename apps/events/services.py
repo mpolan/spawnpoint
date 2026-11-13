@@ -29,9 +29,10 @@ def notify_occurrence_participants(occurrence, actor, notification_type, message
         )
 
 
-def notify_event_cancelled(event, actor):
+def notify_event_cancelled(event, actor, occurrence_ids):
     recipient_ids = EventRegistration.objects.filter(
         occurrence__event=event,
+        occurrence_id__in=occurrence_ids,
         status=EventRegistration.StatusType.REGISTERED,
     ).values_list("user_id", flat=True)
     recipients = User.objects.filter(pk__in=recipient_ids).exclude(pk=actor.pk)
@@ -40,7 +41,7 @@ def notify_event_cancelled(event, actor):
             recipient=recipient,
             actor=actor,
             notification_type=Notification.NotificationType.EVENT_CANCELLED,
-            message=f"Anulowano wszystkie terminy wydarzenia: {event.title}."[:250],
+            message=f"Anulowano wszystkie przyszłe terminy wydarzenia: {event.title}."[:250],
             url=reverse("events:detail", kwargs={"slug": event.slug}),
         )
 

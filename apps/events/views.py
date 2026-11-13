@@ -151,7 +151,10 @@ class EventDetailView(DetailView):
         context['can_unpublish_event'] = can_unpublish_event(self.request.user, self.object)
         context['can_cancel_event'] = (
             can_cancel_event(self.request.user, self.object)
-            and self.object.occurrences.filter(status=EventOccurrence.StatusType.SCHEDULED).exists()
+            and self.object.occurrences.filter(
+                status=EventOccurrence.StatusType.SCHEDULED,
+                starts_at__gt=timezone.now(),
+            ).exists()
         )
 
         context['registered_occurrences_ids'] = set()
@@ -424,15 +427,19 @@ class CancelEventView(LoginRequiredMixin, View):
             if not can_cancel_event(request.user, event):
                 raise Http404()
 
-            updated = event.occurrences.filter(
+            occurrence_ids = list(event.occurrences.filter(
                 status=EventOccurrence.StatusType.SCHEDULED,
-            ).update(status=EventOccurrence.StatusType.CANCELLED)
-            if updated:
-                notify_event_cancelled(event, request.user)
-                notify_coorganizer_edit(event, request.user, "anulował wszystkie terminy wydarzenia")
-                messages.success(request, "Anulowano wszystkie terminy wydarzenia.")
+                starts_at__gt=timezone.now(),
+            ).values_list("pk", flat=True))
+            if occurrence_ids:
+                event.occurrences.filter(pk__in=occurrence_ids).update(
+                    status=EventOccurrence.StatusType.CANCELLED,
+                )
+                notify_event_cancelled(event, request.user, occurrence_ids)
+                notify_coorganizer_edit(event, request.user, "anulował wszystkie przyszłe terminy wydarzenia")
+                messages.success(request, "Anulowano wszystkie przyszłe terminy wydarzenia.")
             else:
-                messages.info(request, "Wydarzenie nie ma zaplanowanych terminów do anulowania.")
+                messages.info(request, "Wydarzenie nie ma przyszłych zaplanowanych terminów do anulowania.")
 
         return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-occurrences")
 
@@ -763,15 +770,26 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
         occurrence = self.object
         original = self.original_occurrence
         date = timezone.localtime(original["starts_at"]).strftime("%d.%m.%Y %H:%M")
-        if any(original[field] != getattr(occurrence, field) for field in ("starts_at", "ends_at")):
+        time_changed = any(
+            original[field] != getattr(occurrence, field)
+            for field in ("starts_at", "ends_at")
+        )
+        location_changed = any(
+            original[field] != getattr(occurrence, field)
+            for field in ("mode", "location", "meeting_url")
+        )
+        if time_changed:
             start = timezone.localtime(occurrence.starts_at).strftime("%d.%m.%Y %H:%M")
             end = timezone.localtime(occurrence.ends_at).strftime("%d.%m.%Y %H:%M")
+            message = f"Zmieniono termin wydarzenia {occurrence.event.title} ({date}). Nowy termin: {start} – {end}."
+            if location_changed:
+                message = f"Zmieniono datę i miejsce lub sposób udziału w wydarzeniu {occurrence.event.title}. Nowy termin: {start} – {end}. Sprawdź szczegóły."
             notify_occurrence_participants(
                 occurrence, self.request.user,
                 Notification.NotificationType.OCCURRENCE_TIME_CHANGED,
-                f"Zmieniono termin wydarzenia {occurrence.event.title} ({date}). Nowy termin: {start} – {end}.",
+                message,
             )
-        if any(original[field] != getattr(occurrence, field) for field in ("mode", "location", "meeting_url")):
+        elif location_changed:
             notify_occurrence_participants(
                 occurrence, self.request.user,
                 Notification.NotificationType.OCCURRENCE_LOCATION_CHANGED,

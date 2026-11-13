@@ -4,8 +4,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.generic import ListView, DetailView, FormView, UpdateView, DeleteView, View
 from django.db.models import Q, F
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models.functions import Coalesce
 
 from .models import Game, Genre, Platform, Review, GameFollow
+from apps.news.models import Article
 from .forms import CreateReviewForm
 from .services.ranking import annotate_bayesian_ranking
 
@@ -137,6 +139,17 @@ class GameDetailView(DetailView):
         )
         
         context['avg_rating'] = self.object.average_rating()
+
+        context['latest_news'] = (
+            Article.objects.filter(
+                game=self.object,
+                status=Article.StatusType.PUBLISHED,
+            ).order_by(
+                Coalesce("source_published_at", "published_at").desc(nulls_last=True),
+                "-pk",
+            )[:3]
+        )
+
         return context
     
 class CreateRatingView(LoginRequiredMixin, FormView):

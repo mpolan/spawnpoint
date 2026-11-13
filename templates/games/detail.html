@@ -96,14 +96,38 @@
       <h2 class="section-title" id="game-ratings">Oceny</h2>
       <dl class="rating-grid">
         {% if game.igdb_aggregated_rating is not None %}
-          <div><dt>Krytycy IGDB</dt><dd><strong>{{ game.igdb_aggregated_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_aggregated_rating_count }} ocen</span></dd></div>
+          <div class="rating-card rating-card-critics"><dt>Krytycy IGDB</dt><dd><strong>{{ game.igdb_aggregated_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_aggregated_rating_count }} ocen</span></dd></div>
         {% endif %}
         {% if game.igdb_rating is not None %}
-          <div><dt>Gracze IGDB</dt><dd><strong>{{ game.igdb_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_rating_count }} ocen</span></dd></div>
+          <div class="rating-card rating-card-players"><dt>Gracze IGDB</dt><dd><strong>{{ game.igdb_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_rating_count }} ocen</span></dd></div>
         {% endif %}
-        <div><dt>Społeczność SpawnPoint</dt><dd>{% if avg_rating is not None %}<strong>{{ avg_rating|floatformat:1 }}</strong><span class="quiet"> /5</span>{% else %}<span class="quiet">Brak ocen</span>{% endif %}</dd></div>
+        <div class="rating-card rating-card-community"><dt>Społeczność SpawnPoint</dt><dd>{% if avg_rating is not None %}<strong>{{ avg_rating|floatformat:1 }}</strong><span class="quiet"> /5</span>{% else %}<span class="quiet">Brak ocen</span>{% endif %}</dd></div>
       </dl>
     </section>
+
+    {% if latest_news %}
+      <section class="section-block" aria-labelledby="game-news">
+        <h2 class="section-title" id="game-news">Aktualności</h2>
+        <ul class="collection-list">
+          {% for article in latest_news|slice:":3" %}
+            <li class="list-entry">
+              <h3 class="text-break">
+                {% if article.source == 'MA' %}
+                  <a href="{% url 'news:detail' article.pk %}">{{ article.title }}</a>
+                {% elif article.source == 'ST' and article.source_url %}
+                  <a href="{{ article.source_url }}">{{ article.title }}</a>
+                {% else %}
+                  {{ article.title }}
+                {% endif %}
+              </h3>
+              <p class="small quiet mb-0">{{ article.get_source_display }}</p>
+              {% if article.summary %}<p class="text-break mt-2 mb-0">{{ article.summary|truncatewords:30 }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <a class="btn btn-outline-light mt-3" href="{% url 'news:list' %}?game={{ game.slug }}">Wszystkie aktualności</a>
+      </section>
+    {% endif %}
 
     {% if user_wrote_review %}
       <section class="section-block">

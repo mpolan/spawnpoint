@@ -1302,9 +1302,26 @@ button.description-toggle:hover {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1.5rem;
+}
+
+.rating-card {
+  min-width: 0;
   padding: 1.25rem;
-  background: var(--sp-panel);
+  border: 1px solid var(--sp-line);
   border-radius: var(--bs-border-radius);
+}
+
+.rating-card-critics {
+  background: #202722;
+}
+
+.rating-card-players {
+  background: #29332b;
+}
+
+.rating-card-community {
+  background: #324233;
+  border-color: #50664c;
 }
 
 .rating-grid dt {

@@ -92,10 +92,10 @@
               {% endif %}
             </div>
 
-            {% if can_edit_occurrence or can_cancel_occurrence and occurrence.status == 'SC' or can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
+            {% if can_edit_occurrence or can_cancel_occurrence and occurrence.status == 'SC' and occurrence.starts_at > now or can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
               <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
                 {% if can_edit_occurrence %}<a class="btn btn-outline-light btn-sm" href="{% url 'events:update-event-occurrence' occurrence.pk %}">Edytuj termin</a>{% endif %}
-                {% if can_cancel_occurrence and occurrence.status == 'SC' %}
+                {% if can_cancel_occurrence and occurrence.status == 'SC' and occurrence.starts_at > now %}
                   <form class="inline-form" action="{% url 'events:cancel-event-occurrence' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Anuluj termin</button></form>
                 {% elif can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
                   <form class="inline-form" action="{% url 'events:restore-event-occurrence' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Przywróć termin</button></form>

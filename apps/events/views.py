@@ -824,7 +824,10 @@ class CancelEventOccurrenceView(LoginRequiredMixin, View):
             if not can_cancel_occurrence(self.request.user, occurrence.event):
                 raise Http404()
 
-            if occurrence.status != EventOccurrence.StatusType.CANCELLED:
+            if (
+                occurrence.status != EventOccurrence.StatusType.CANCELLED
+                and occurrence.starts_at > timezone.now()
+            ):
                 occurrence.status = EventOccurrence.StatusType.CANCELLED
                 occurrence.save(update_fields=["status"])
                 date = timezone.localtime(occurrence.starts_at).strftime("%d.%m.%Y %H:%M")

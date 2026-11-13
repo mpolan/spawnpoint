@@ -667,19 +667,289 @@ textarea::placeholder {
   margin-top: 1rem;
 }
 
-.game-detail>.section-block {
-  margin-top: 1.5rem;
-  padding-top: 1rem;
+.page-content > .game-detail {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.game-detail > .section-block {
+  margin-top: clamp(2rem, 4vw, 3rem);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.game-detail .section-title {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  font-size: 1.3rem;
 }
 
 .game-detail .detail-hero {
+  --game-cover-width: 15rem;
+  grid-template-columns: var(--game-cover-width) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: center;
   background: transparent;
   border: 0;
   padding: 0;
 }
 
 .game-detail .game-cover-large {
-  max-width: 11rem;
+  display: block;
+  width: 100%;
+  max-width: 15rem;
+  height: auto;
+}
+
+.game-detail .game-hero-no-cover {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-hero-content {
+  min-width: 0;
+}
+
+.game-detail .game-title {
+  margin-bottom: 1.5rem;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 650;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.game-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.game-facts dt {
+  margin-bottom: 0.3rem;
+  color: var(--sp-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.game-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.game-detail .detail-sections {
+  gap: 0.5rem 1.5rem;
+  margin-top: 2rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.game-detail .detail-sections a {
+  padding-block: 0.3rem;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.game-detail .detail-sections a:hover {
+  color: var(--sp-accent);
+  text-decoration: underline;
+}
+
+.game-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(14rem, 1fr);
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3rem);
+}
+
+.game-overview-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-detail .game-description {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.game-specs {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  background: var(--sp-inset);
+  border-radius: var(--bs-border-radius);
+}
+
+.game-detail .game-specs h3 {
+  margin: 0 0 0.65rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.game-specs .tag-list {
+  gap: 0.35rem 0.85rem;
+  margin: 0;
+}
+
+.game-specs .tag-list li {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 0.9rem;
+}
+
+.game-news-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.game-news-card {
+  min-width: 0;
+  padding: 1.25rem;
+  background: #242c26;
+  border: 1px solid var(--sp-line);
+  border-radius: var(--bs-border-radius);
+  overflow-wrap: anywhere;
+}
+
+.game-detail .game-news-card h3 {
+  margin: 0.75rem 0 0;
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+.game-news-card h3 a {
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.game-news-card h3 a:hover {
+  color: var(--sp-accent);
+  text-decoration: underline;
+}
+
+.game-news-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  color: var(--sp-muted);
+  font-size: 0.8rem;
+}
+
+.game-news-card > p {
+  color: var(--sp-muted);
+  font-size: 0.9rem;
+}
+
+.game-detail .addon-list {
+  gap: 0.85rem;
+  padding: 0;
+}
+
+.game-detail .addon-entry {
+  padding: 1rem;
+}
+
+.game-detail .addon-cover {
+  width: 4rem;
+  height: 6rem;
+  flex-basis: 4rem;
+}
+
+.game-detail .addon-summary h3 {
+  font-size: 1rem;
+}
+
+.game-detail .review-list > .review-entry,
+.game-detail .game-own-review {
+  padding: 1.25rem;
+  background: #242c26;
+  border: 1px solid var(--sp-line);
+  border-radius: var(--bs-border-radius);
+  overflow-wrap: anywhere;
+}
+
+.game-review-header,
+.game-review-author {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.game-review-header {
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.game-review-author {
+  min-width: 0;
+}
+
+.game-detail .game-review-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.game-review-author .avatar,
+.game-review-author .avatar-placeholder {
+  width: 3rem;
+  height: 3rem;
+}
+
+.game-review-score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  flex-shrink: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-review-score strong {
+  font-size: 1.6rem;
+}
+
+.game-review-score span {
+  color: var(--sp-muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 991.98px) {
+  .game-detail .detail-hero {
+    --game-cover-width: 12rem;
+  }
+
+  .game-news-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .game-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .game-detail .detail-hero,
+  .game-news-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-detail .game-cover-large {
+    width: 10rem;
+  }
+
+  .game-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
+  }
 }
 
 .game-description {
@@ -1348,12 +1618,6 @@ button.description-toggle:hover {
 }
 
 /* Accepted game ratings and post detail styles. */
-.game-detail > .game-ratings-section {
-  margin-top: clamp(2rem, 4vw, 3rem);
-  padding-top: 0;
-  border-top: 0;
-}
-
 .post-detail {
   --sp-line: #39423b;
   max-width: 54rem;

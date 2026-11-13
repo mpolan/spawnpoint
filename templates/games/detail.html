@@ -4,27 +4,23 @@
 
 {% block content %}
   <article class="game-detail">
-    <header class="surface surface-body detail-hero">
-      <div>
+    <header class="detail-hero{% if not game.cover_image and not game.igdb_cover_id %} game-hero-no-cover{% endif %}">
+      {% if game.cover_image or game.igdb_cover_id %}
+      <div class="game-hero-cover">
         {% if game.cover_image %}
           <img class="game-cover game-cover-large" src="{{ game.cover_image.url }}" alt="Okładka: {{ game.title }}" />
         {% elif game.igdb_cover_id %}
           <img class="game-cover game-cover-large" src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ game.igdb_cover_id }}.jpg" alt="Okładka: {{ game.title }}" />
         {% endif %}
       </div>
-      <div>
-        <h1>{{ game.title }}</h1>
-        <div class="event-meta">
-          {% if game.release_date %}<span>Premiera: {{ game.release_date|date:"d.m.Y" }}</span>{% endif %}
-          {% if game.developer %}<span>Studio: {{ game.developer }}</span>{% endif %}
-          {% if game.publisher %}<span>Wydawca: {{ game.publisher }}</span>{% endif %}
-        </div>
-        {% if game.description %}
-          <div class="game-description mt-3">
-            <div id="game-description" class="description-text">{{ game.description|linebreaksbr }}</div>
-            {% if game.description|wordcount > 70 %}<button class="description-toggle" type="button" aria-expanded="false" aria-controls="game-description" hidden>Pokaż więcej</button>{% endif %}
-          </div>
-        {% endif %}
+      {% endif %}
+      <div class="game-hero-content">
+        <h1 class="game-title">{{ game.title }}</h1>
+        <dl class="game-facts">
+          {% if game.release_date %}<div><dt>Premiera</dt><dd>{{ game.release_date|date:"d.m.Y" }}</dd></div>{% endif %}
+          {% if game.developer %}<div><dt>Studio</dt><dd>{{ game.developer }}</dd></div>{% endif %}
+          {% if game.publisher %}<div><dt>Wydawca</dt><dd>{{ game.publisher }}</dd></div>{% endif %}
+        </dl>
         <div class="detail-actions" id="game-follow">
           {% if user.is_authenticated %}
             {% if user_follow %}
@@ -39,28 +35,88 @@
     </header>
 
     <nav class="detail-sections" aria-label="Sekcje gry">
+      <a href="#game-ratings">Oceny</a>
+      <a href="#game-info">O grze</a>
+      {% if latest_news %}<a href="#game-news">Aktualności</a>{% endif %}
       {% if game.expansions.all %}<a href="#game-expansions">Rozszerzenia</a>{% endif %}
       {% if game.dlcs.all %}<a href="#game-dlcs">DLC</a>{% endif %}
-      <a href="#game-ratings">Oceny</a><a href="#game-reviews">Recenzje</a>
+      <a href="#game-reviews">Recenzje</a>
     </nav>
-    <div class="row g-3 section-block">
-      <section class="col-md-6">
-        <div class="surface surface-body h-100">
-          <h2 class="section-title">Platformy</h2>
-          <ul class="tag-list">
-            {% for platform in game.platforms.all %}<li>{{ platform.name }}</li>{% empty %}<li>Brak danych</li>{% endfor %}
-          </ul>
+    <section class="section-block game-ratings-section">
+      <h2 class="section-title" id="game-ratings">Oceny</h2>
+      <dl class="rating-grid">
+        {% if game.igdb_aggregated_rating is not None %}
+          <div class="rating-card rating-card-critics"><dt>Krytycy IGDB</dt><dd><strong>{{ game.igdb_aggregated_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_aggregated_rating_count }} ocen</span></dd></div>
+        {% endif %}
+        {% if game.igdb_rating is not None %}
+          <div class="rating-card rating-card-players"><dt>Gracze IGDB</dt><dd><strong>{{ game.igdb_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_rating_count }} ocen</span></dd></div>
+        {% endif %}
+        <div class="rating-card rating-card-community"><dt>Społeczność SpawnPoint</dt><dd>{% if avg_rating is not None %}<strong>{{ avg_rating|floatformat:1 }}</strong><span class="quiet"> /5</span>{% else %}<span class="quiet">Brak ocen</span>{% endif %}</dd></div>
+      </dl>
+    </section>
+
+    <section class="section-block" aria-labelledby="game-info">
+      <h2 class="section-title" id="game-info">O grze</h2>
+      <div class="game-overview{% if not game.description %} game-overview-single{% endif %}">
+        {% if game.description %}
+          <div class="game-description">
+            <div id="game-description" class="description-text">{{ game.description|linebreaksbr }}</div>
+            {% if game.description|wordcount > 70 %}<button class="description-toggle" type="button" aria-expanded="false" aria-controls="game-description" hidden>Pokaż więcej</button>{% endif %}
+          </div>
+        {% endif %}
+        <div class="game-specs">
+          <section aria-labelledby="game-platforms">
+            <h3 id="game-platforms">Platformy</h3>
+            <ul class="tag-list">
+              {% for platform in game.platforms.all %}<li>{{ platform.name }}</li>{% empty %}<li>Brak danych</li>{% endfor %}
+            </ul>
+          </section>
+          <section aria-labelledby="game-genres">
+            <h3 id="game-genres">Gatunki</h3>
+            <ul class="tag-list">
+              {% for genre in game.genres.all %}<li>{{ genre.name }}</li>{% empty %}<li>Brak danych</li>{% endfor %}
+            </ul>
+          </section>
         </div>
+      </div>
+    </section>
+
+    {% if latest_news %}
+      <section class="section-block" aria-labelledby="game-news">
+        <h2 class="section-title" id="game-news">Aktualności</h2>
+        <ul class="game-news-grid">
+          {% for article in latest_news|slice:":3" %}
+            <li class="game-news-card">
+              <div class="game-news-meta">
+                <span>{{ article.get_source_display }}</span>
+                {% if article.source_published_at %}
+                  <time datetime="{{ article.source_published_at|date:'c' }}">{{ article.source_published_at|date:'d.m.Y' }}</time>
+                {% elif article.published_at %}
+                  <time datetime="{{ article.published_at|date:'c' }}">{{ article.published_at|date:'d.m.Y' }}</time>
+                {% else %}
+                  <time datetime="{{ article.created_at|date:'c' }}">{{ article.created_at|date:'d.m.Y' }}</time>
+                {% endif %}
+              </div>
+              <h3 class="text-break">
+                {% if article.source == 'MA' %}
+                  <a href="{% url 'news:detail' article.pk %}">{{ article.title }}</a>
+                {% elif article.source == 'ST' and article.source_url %}
+                  <a href="{{ article.source_url }}">{{ article.title }}</a>
+                {% else %}
+                  {{ article.title }}
+                {% endif %}
+              </h3>
+              {% if article.summary %}
+                <p class="text-break mt-2 mb-0">{{ article.summary|truncatewords:30 }}</p>
+              {% elif article.body %}
+                <p class="text-break mt-2 mb-0">{{ article.body|truncatewords:30 }}</p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <a class="btn btn-outline-light mt-3" href="{% url 'news:list' %}?game={{ game.slug }}">Wszystkie aktualności</a>
       </section>
-      <section class="col-md-6">
-        <div class="surface surface-body h-100">
-          <h2 class="section-title">Gatunki</h2>
-          <ul class="tag-list">
-            {% for genre in game.genres.all %}<li>{{ genre.name }}</li>{% empty %}<li>Brak danych</li>{% endfor %}
-          </ul>
-        </div>
-      </section>
-    </div>
+    {% endif %}
 
     {% if game.expansions.all %}
       <section class="section-block">
@@ -68,7 +124,11 @@
         <ul class="addon-list" id="game-expansions-list" data-list-limit="4" aria-label="Rozszerzenia gry {{ game.title }}">
           {% for addon in game.expansions.all %}
             <li class="addon-entry">
-              {% if addon.igdb_cover_id %}<img class="addon-cover" width="48" height="72" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_small/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />{% endif %}
+              {% if addon.cover_image %}
+                <img class="addon-cover" width="64" height="96" loading="lazy" src="{{ addon.cover_image.url }}" alt="Okładka: {{ addon.title }}" />
+              {% elif addon.igdb_cover_id %}
+                <img class="addon-cover" width="64" height="96" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />
+              {% endif %}
               <div class="addon-summary"><h3><a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a></h3>{% if addon.description %}<p class="quiet mb-0">{{ addon.description|truncatewords:20 }}</p>{% endif %}</div>
             </li>
           {% endfor %}
@@ -83,7 +143,11 @@
         <ul class="addon-list" id="game-dlcs-list" data-list-limit="4" aria-label="DLC gry {{ game.title }}">
           {% for addon in game.dlcs.all %}
             <li class="addon-entry">
-              {% if addon.igdb_cover_id %}<img class="addon-cover" width="48" height="72" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_small/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />{% endif %}
+              {% if addon.cover_image %}
+                <img class="addon-cover" width="64" height="96" loading="lazy" src="{{ addon.cover_image.url }}" alt="Okładka: {{ addon.title }}" />
+              {% elif addon.igdb_cover_id %}
+                <img class="addon-cover" width="64" height="96" loading="lazy" src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ addon.igdb_cover_id }}.jpg" alt="Okładka: {{ addon.title }}" />
+              {% endif %}
               <div class="addon-summary"><h3><a href="{% url 'games:detail' addon.slug %}">{{ addon.title }}</a></h3>{% if addon.description %}<p class="quiet mb-0">{{ addon.description|truncatewords:20 }}</p>{% endif %}</div>
             </li>
           {% endfor %}
@@ -92,48 +156,14 @@
       </section>
     {% endif %}
 
-    <section class="section-block game-ratings-section">
-      <h2 class="section-title" id="game-ratings">Oceny</h2>
-      <dl class="rating-grid">
-        {% if game.igdb_aggregated_rating is not None %}
-          <div class="rating-card rating-card-critics"><dt>Krytycy IGDB</dt><dd><strong>{{ game.igdb_aggregated_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_aggregated_rating_count }} ocen</span></dd></div>
-        {% endif %}
-        {% if game.igdb_rating is not None %}
-          <div class="rating-card rating-card-players"><dt>Gracze IGDB</dt><dd><strong>{{ game.igdb_rating|floatformat:1 }}</strong><span class="quiet"> /100</span><span class="rating-count">{{ game.igdb_rating_count }} ocen</span></dd></div>
-        {% endif %}
-        <div class="rating-card rating-card-community"><dt>Społeczność SpawnPoint</dt><dd>{% if avg_rating is not None %}<strong>{{ avg_rating|floatformat:1 }}</strong><span class="quiet"> /5</span>{% else %}<span class="quiet">Brak ocen</span>{% endif %}</dd></div>
-      </dl>
-    </section>
-
-    {% if latest_news %}
-      <section class="section-block" aria-labelledby="game-news">
-        <h2 class="section-title" id="game-news">Aktualności</h2>
-        <ul class="collection-list">
-          {% for article in latest_news|slice:":3" %}
-            <li class="list-entry">
-              <h3 class="text-break">
-                {% if article.source == 'MA' %}
-                  <a href="{% url 'news:detail' article.pk %}">{{ article.title }}</a>
-                {% elif article.source == 'ST' and article.source_url %}
-                  <a href="{{ article.source_url }}">{{ article.title }}</a>
-                {% else %}
-                  {{ article.title }}
-                {% endif %}
-              </h3>
-              <p class="small quiet mb-0">{{ article.get_source_display }}</p>
-              {% if article.summary %}<p class="text-break mt-2 mb-0">{{ article.summary|truncatewords:30 }}</p>{% endif %}
-            </li>
-          {% endfor %}
-        </ul>
-        <a class="btn btn-outline-light mt-3" href="{% url 'news:list' %}?game={{ game.slug }}">Wszystkie aktualności</a>
-      </section>
-    {% endif %}
-
     {% if user_wrote_review %}
       <section class="section-block">
         <h2 class="section-title">Twoja recenzja</h2>
-        <article class="surface surface-body" id="review-{{ user_review.pk }}">
-          <p><strong>{{ user_review.rating }}/5</strong></p>
+        <article class="surface surface-body game-own-review" id="review-{{ user_review.pk }}">
+          <header class="game-review-header">
+            <h3>Twoja ocena</h3>
+            <p class="game-review-score" aria-label="Ocena: {{ user_review.rating }} na 5"><strong>{{ user_review.rating }}</strong><span>/5</span></p>
+          </header>
           <p>{{ user_review.body|linebreaksbr }}</p>
           <div class="d-flex flex-wrap gap-3">
             <a href="{% url 'games:update-review' user_review.pk %}">Edytuj recenzję</a>
@@ -149,8 +179,17 @@
       {% for review in reviews %}
         {% if not user_review == review %}
           <article class="review-entry" id="review-{{ review.pk }}">
-            <h3>{{ review.user.get_display_name|default:review.user.username }}</h3>
-            <p class="quiet">{{ review.rating }}/5</p>
+            <header class="game-review-header">
+              <div class="game-review-author">
+                {% if review.user.avatar %}
+                  <img class="avatar" width="48" height="48" loading="lazy" src="{{ review.user.avatar.url }}" alt="" />
+                {% else %}
+                  <span class="avatar-placeholder" aria-hidden="true">{{ review.user.get_display_name|default:review.user.username|first|upper }}</span>
+                {% endif %}
+                <h3>{{ review.user.get_display_name|default:review.user.username }}</h3>
+              </div>
+              <p class="game-review-score" aria-label="Ocena: {{ review.rating }} na 5"><strong>{{ review.rating }}</strong><span>/5</span></p>
+            </header>
             <p class="mb-0">{{ review.body|linebreaksbr }}</p>
           </article>
         {% endif %}

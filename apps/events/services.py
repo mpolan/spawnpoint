@@ -6,8 +6,11 @@ from .permissions import (
     can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role,
     can_cancel_coorganizer_invitation,
 )
-from apps.accounts.models import User
+from django.urls import reverse
 
+from apps.accounts.models import User
+from apps.notifications.services import create_notification
+from apps.notifications.models import Notification
 class EventCoOrganizerError(Exception):
     pass
 
@@ -46,11 +49,21 @@ def send_event_coorganizer_request(
 
         # New invitation
         if existing_request is None:
-            return EventCoOrganizer.objects.create(
+            invitation = EventCoOrganizer.objects.create(
                 event=event,
                 sender=sender,
                 receiver=receiver
             )
+
+            create_notification(
+                recipient=receiver,
+                actor=sender,
+                notification_type=Notification.NotificationType.COORGANIZER_REQUEST,
+                message=f"Otrzymałeś zaproszenie do współogranizowania wydarzenia: {event.title}",
+                url=reverse("events:coorganizer-dashboard"),
+            )
+
+            return invitation
 
         # Existing invitation
         status = existing_request.status
@@ -74,6 +87,13 @@ def send_event_coorganizer_request(
             existing_request.save(
                 update_fields=["status", "sender", "role", "updated_at"]
             )
+            create_notification(
+                recipient=receiver,
+                actor=sender,
+                notification_type=Notification.NotificationType.COORGANIZER_REQUEST,
+                message=f"Otrzymałeś zaproszenie do współogranizowania wydarzenia: {event.title}",
+                url=reverse("events:coorganizer-dashboard"),
+            )
             return existing_request
         
         raise EventCoOrganizerError("Unknown invitation status")
@@ -90,7 +110,23 @@ def accept_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrga
 
         if updated == 0:
             raise EventCoOrganizerError("Pending invitation not found or permission denied")
-        return EventCoOrganizer.objects.get(pk=inv_id)
+        
+        invitation = EventCoOrganizer.objects.select_related(
+            "sender", "event"
+        ).get(pk=inv_id)
+        
+        create_notification(
+            recipient=invitation.sender,
+            actor=receiver,
+            notification_type=Notification.NotificationType.COORGANIZER_ACCEPTED,
+            message=(
+                f"Użytkownik {receiver.get_display_name()} zaakceptował "
+                f"zaproszenie do współorganizowania wydarzenia: {invitation.event.title}."
+            ),
+            url=reverse("events:detail", kwargs={"slug": invitation.event.slug}),
+        )
+        
+        return invitation
     
 def decline_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrganizer:
     with transaction.atomic():

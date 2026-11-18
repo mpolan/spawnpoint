@@ -1,4 +1,5 @@
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.db import transaction
 from django.urls import reverse
@@ -37,7 +38,7 @@ def notify_article_followers(article, actor=None, *, notify=True):
             ):
                 return
             follows = follows.filter(created_at__lte=article.source_published_at)
-            url = article.source_url
+            url = reverse("news:list") + "?" + urlencode({"game": article.game.slug})
         else:
             url = reverse("news:detail", kwargs={"pk": article.pk})
 

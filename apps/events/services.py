@@ -78,13 +78,13 @@ def notify_event_followers(event, actor=None):
             return
 
         now = timezone.now()
-        event.followers_notification_processed_at = now
-        event.save(update_fields=["followers_notification_processed_at"])
         if not event.occurrences.filter(
             status=EventOccurrence.StatusType.SCHEDULED, starts_at__gt=now,
         ).exists():
             return
 
+        event.followers_notification_processed_at = now
+        event.save(update_fields=["followers_notification_processed_at"])
         recipient_ids = GameFollow.objects.filter(
             game__in=event.games.all(), created_at__lte=now,
         ).values_list("user_id", flat=True)

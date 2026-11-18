@@ -19,6 +19,13 @@ class EventAdmin(admin.ModelAdmin):
         notify_event_followers(form.instance, actor=request.user)
 
 
-admin.site.register(EventOccurrence)
+@admin.register(EventOccurrence)
+class EventOccurrenceAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        event = Event.objects.select_for_update().get(pk=obj.event_id)
+        super().save_model(request, obj, form, change)
+        notify_event_followers(event, actor=request.user)
+
+
 admin.site.register(EventRegistration)
 admin.site.register(EventCoOrganizer)

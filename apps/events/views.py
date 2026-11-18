@@ -713,8 +713,10 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
     def form_valid(self, form):
         form.instance.event = self.event
         form.instance.status = EventOccurrence.StatusType.SCHEDULED
-            
-        return super().form_valid(form)
+
+        response = super().form_valid(form)
+        notify_event_followers(self.event, actor=self.request.user)
+        return response
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -798,6 +800,7 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
             )
         if form.has_changed():
             notify_coorganizer_edit(occurrence.event, self.request.user, "edytował termin wydarzenia")
+        notify_event_followers(occurrence.event, actor=self.request.user)
         return response
 
     def get_context_data(self, **kwargs):
@@ -863,6 +866,7 @@ class RestoreEventOccurrenceView(LoginRequiredMixin, View):
             if occurrence.status != EventOccurrence.StatusType.SCHEDULED:
                 occurrence.status = EventOccurrence.StatusType.SCHEDULED
                 occurrence.save(update_fields=["status"])
+                notify_event_followers(event, actor=request.user)
 
             return redirect(reverse_lazy("events:detail", kwargs={"slug": occurrence.event.slug}) + f"#occurrence-{occurrence.pk}")
 

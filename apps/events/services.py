@@ -1,7 +1,7 @@
 from django.utils import timezone
 from django.db import transaction
 
-from .models import Event, EventCoOrganizer, EventRegistration
+from .models import Event, EventCoOrganizer, EventRegistration, EventOccurrence
 from .permissions import (
     can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role,
     can_cancel_coorganizer_invitation,
@@ -9,6 +9,7 @@ from .permissions import (
 from django.urls import reverse
 
 from apps.accounts.models import User
+from apps.games.models import GameFollow
 from apps.notifications.services import create_notification
 from apps.notifications.models import Notification
 
@@ -65,6 +66,39 @@ def notify_coorganizer_edit(event, actor, action="edytował wydarzenie"):
             message=f"{actor.get_display_name()[:80]} {action}: {event.title}."[:250],
             url=reverse("events:detail", kwargs={"slug": event.slug}),
         )
+
+
+def notify_event_followers(event, actor=None):
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event.pk)
+        if (
+            event.status != Event.StatusType.PUBLISHED
+            or event.followers_notification_processed_at is not None
+        ):
+            return
+
+        now = timezone.now()
+        event.followers_notification_processed_at = now
+        event.save(update_fields=["followers_notification_processed_at"])
+        if not event.occurrences.filter(
+            status=EventOccurrence.StatusType.SCHEDULED, starts_at__gt=now,
+        ).exists():
+            return
+
+        recipient_ids = GameFollow.objects.filter(
+            game__in=event.games.all(), created_at__lte=now,
+        ).values_list("user_id", flat=True)
+        recipients = User.objects.filter(pk__in=recipient_ids).exclude(pk=event.organizer_id)
+        if actor is not None:
+            recipients = recipients.exclude(pk=actor.pk)
+        for recipient in recipients:
+            create_notification(
+                recipient=recipient,
+                actor=actor,
+                notification_type=Notification.NotificationType.GAME_EVENT,
+                message=f"Opublikowano wydarzenie związane z obserwowaną grą: {event.title}.",
+                url=reverse("events:detail", kwargs={"slug": event.slug}),
+            )
 
 
 class EventCoOrganizerError(Exception):

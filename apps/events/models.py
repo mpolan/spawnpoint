@@ -32,6 +32,7 @@ class Event(models.Model):
     recurrence = models.CharField(choices=RecurrenceType.choices, default=RecurrenceType.NONE, max_length=2)
     recurrence_description = models.CharField(max_length=200, blank=True)
     status = models.CharField(choices=StatusType.choices, default=StatusType.DRAFT, max_length=2)
+    followers_notification_processed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

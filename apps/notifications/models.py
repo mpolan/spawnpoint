@@ -20,6 +20,7 @@ class Notification(models.Model):
 
         PRICE_DROP = "PD", _("Spadek ceny gry")
         GAME_NEWS = "GN", _("Nowa aktualność o grze")
+        GAME_EVENT = "GE", _("Nowe wydarzenie obserwowanej gry")
 
     recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_notifications')
     actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='triggered_notifications')

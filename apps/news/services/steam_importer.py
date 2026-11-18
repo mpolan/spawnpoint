@@ -6,12 +6,14 @@ import re
 
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
+from django.db import transaction
 from django.utils.html import strip_tags
 from django.utils import timezone
 
 from apps.news.models import Article
 from apps.games.models import Game
 from .steam_client import SteamNewsClient
+from .followers import notify_article_followers
 
 
 logger = logging.getLogger(__name__)
@@ -57,6 +59,9 @@ def sync_steam_news(app_id: int) -> list[Article]:
         logger.warning("SKIP: import Steam APP_ID %s: wiele pasujących gier.", app_id)
         return []
 
+    has_previous_import = Article.objects.filter(
+        game=game, source=Article.SourceType.STEAM,
+    ).exists()
     steam_data = client.get_news(app_id)
     articles = []
 
@@ -102,24 +107,26 @@ def sync_steam_news(app_id: int) -> list[Article]:
             logger.warning("SKIP: Wadliwy wpis Steam APP_ID %s: %s", app_id, exc)
             continue
 
-        article, created = Article.objects.get_or_create(
-            source=source,
-            external_id=external_id,
-            defaults={
-                "title": title,
-                "summary": summary,
-                "body": body,
-                "status": status,
-                "published_at": published_at,
-                "source_url": source_url,
-                "source_name": source_name,
-                "source_published_at": source_published_at,
-                "author": author,
-                "game": game,
-                "last_synced_at": timezone.now(),
-            },
-        )
-        if created:
-            articles.append(article)
+        with transaction.atomic():
+            article, created = Article.objects.get_or_create(
+                source=source,
+                external_id=external_id,
+                defaults={
+                    "title": title,
+                    "summary": summary,
+                    "body": body,
+                    "status": status,
+                    "published_at": published_at,
+                    "source_url": source_url,
+                    "source_name": source_name,
+                    "source_published_at": source_published_at,
+                    "author": author,
+                    "game": game,
+                    "last_synced_at": timezone.now(),
+                },
+            )
+            if created:
+                notify_article_followers(article, notify=has_previous_import)
+                articles.append(article)
 
     return articles

@@ -31,7 +31,7 @@ from .services import (
     accept_event_coorganizer_request, decline_event_coorganizer_request, 
     cancel_event_coorganizer_request, remove_event_coorganizer, 
     set_event_coorganizer_role, notify_occurrence_participants,
-    notify_event_cancelled, notify_coorganizer_edit,
+    notify_event_cancelled, notify_coorganizer_edit, notify_event_followers,
 )
 
 class EventListView(ListView):
@@ -305,6 +305,7 @@ class PublishEventView(LoginRequiredMixin, View):
 
             event.status = Event.StatusType.PUBLISHED
             event.save(update_fields=['status', 'updated_at'])
+            notify_event_followers(event, actor=request.user)
             messages.success(
                 request,
                 "Pomyślnie opublikowano wydarzenie."

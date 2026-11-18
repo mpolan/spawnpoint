@@ -15,6 +15,7 @@ class Article(models.Model):
     status = models.CharField(choices=StatusType.choices, default=StatusType.DRAFT, max_length=2)
 
     published_at = models.DateTimeField(null=True, blank=True)
+    followers_notification_processed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     #* Dane Z API:
     class SourceType(models.TextChoices):

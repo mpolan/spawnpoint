@@ -15,7 +15,7 @@ from django.http import Http404
 from apps.accounts.models import User
 from apps.games.models import Game
 from apps.notifications.models import Notification
-from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
+from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer, EventAvailabilityWatch
 from .forms import ModeratorEventOccurrenceForm, CreateEventForm, EventDescriptionForm, EventOccurrenceForm
 from .permissions import (
     can_view_event, can_edit_event,
@@ -158,6 +158,7 @@ class EventDetailView(DetailView):
         )
 
         context['registered_occurrences_ids'] = set()
+        context['watched_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(
                 EventRegistration.objects.filter(
@@ -166,8 +167,87 @@ class EventDetailView(DetailView):
                     status=EventRegistration.StatusType.REGISTERED
                 ).values_list('occurrence_id', flat=True)
             )
+            context['watched_occurrences_ids'] = set(
+                EventAvailabilityWatch.objects.filter(
+                    occurrence__event=self.object,
+                    user=self.request.user,
+                ).values_list("occurrence_id", flat=True)
+            )
 
         return context
+
+class EventAvailabilityWatchView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"), pk=kwargs["pk"],
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)), pk=event_id,
+            )
+            if event.status != Event.StatusType.PUBLISHED:
+                raise Http404()
+
+            occurrence = get_object_or_404(
+                EventOccurrence.objects.select_for_update(of=("self",)),
+                pk=kwargs["pk"], event_id=event.pk,
+            )
+            if (
+                occurrence.status != EventOccurrence.StatusType.SCHEDULED
+                or occurrence.starts_at <= timezone.now()
+            ):
+                raise Http404()
+
+            is_registered = EventRegistration.objects.filter(
+                occurrence=occurrence,
+                user=request.user,
+                status=EventRegistration.StatusType.REGISTERED,
+            ).exists()
+            if is_registered:
+                messages.info(request, "Jesteś już zapisany na ten termin.")
+            elif not occurrence.is_full:
+                messages.info(request, "Są wolne miejsca. Możesz zapisać się na ten termin.")
+            else:
+                watch, created = EventAvailabilityWatch.objects.get_or_create(
+                    user=request.user, occurrence=occurrence,
+                )
+                if created:
+                    messages.success(request, "Włączono obserwowanie wolnych miejsc.")
+                else:
+                    messages.info(request, "Już obserwujesz wolne miejsca na ten termin.")
+
+        return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + f"#occurrence-{occurrence.pk}")
+
+
+class EventAvailabilityUnwatchView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"), pk=kwargs["pk"],
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)), pk=event_id,
+            )
+            occurrence = get_object_or_404(
+                EventOccurrence.objects.select_for_update(of=("self",)),
+                pk=kwargs["pk"], event_id=event.pk,
+            )
+            watches = EventAvailabilityWatch.objects.filter(
+                user=request.user, occurrence=occurrence,
+            )
+            can_view = can_view_event(request.user, event)
+            if not can_view and not watches.exists():
+                raise Http404()
+            deleted, _ = watches.delete()
+            if deleted:
+                messages.success(request, "Wyłączono obserwowanie wolnych miejsc.")
+            else:
+                messages.info(request, "Nie obserwujesz wolnych miejsc na ten termin.")
+
+        if not can_view:
+            return redirect("events:list")
+        return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + f"#occurrence-{occurrence.pk}")
+
 
 class EventRegistrationView(LoginRequiredMixin, View):
 
@@ -219,6 +299,15 @@ class EventRegistrationView(LoginRequiredMixin, View):
                     user=request.user
                 )
                 messages.success(request, "Zapisano na wydarzenie.")
+
+            if EventRegistration.objects.filter(
+                occurrence=occurrence,
+                user=request.user,
+                status=EventRegistration.StatusType.REGISTERED,
+            ).exists():
+                EventAvailabilityWatch.objects.filter(
+                    user=request.user, occurrence=occurrence,
+                ).delete()
 
         return redirect(reverse_lazy("events:detail", kwargs={"slug": event_slug}) + f"#occurrence-{occurrence.pk}")
 

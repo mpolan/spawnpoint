@@ -85,12 +85,26 @@
                 <p class="quiet mb-0">Zapisy niedostępne — termin już się rozpoczął.</p>
               {% elif available_slots == 0 %}
                 <p class="quiet mb-0">Brak wolnych miejsc.</p>
+                {% if user.is_authenticated %}
+                  {% if occurrence.pk not in watched_occurrences_ids %}
+                    <form class="inline-form" action="{% url 'events:watch-availability' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Obserwuj wolne miejsca</button></form>
+                  {% endif %}
+                {% else %}
+                  <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Zaloguj się, aby obserwować wolne miejsca</a>
+                {% endif %}
               {% elif user.is_authenticated %}
                 <form class="inline-form" action="{% url 'events:register' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-accent btn-sm" type="submit">Zapisz się</button></form>
               {% else %}
                 <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Zaloguj się, aby zapisać się na wydarzenie</a>
               {% endif %}
             </div>
+
+            {% if occurrence.pk in watched_occurrences_ids %}
+              <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                <p class="quiet mb-0">Obserwujesz dostępność miejsc. Obserwowanie nie rezerwuje miejsca.</p>
+                <form class="inline-form" action="{% url 'events:unwatch-availability' occurrence.pk %}" method="post">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Przestań obserwować</button></form>
+              </div>
+            {% endif %}
 
             {% if can_edit_occurrence or can_cancel_occurrence and occurrence.status == 'SC' and occurrence.starts_at > now or can_restore_occurrence and occurrence.status == 'CA' and occurrence.starts_at > now %}
               <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">

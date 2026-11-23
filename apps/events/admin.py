@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
+from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer, EventAvailabilityWatch
 from .services import notify_event_followers
 
 
@@ -29,3 +29,4 @@ class EventOccurrenceAdmin(admin.ModelAdmin):
 
 admin.site.register(EventRegistration)
 admin.site.register(EventCoOrganizer)
+admin.site.register(EventAvailabilityWatch)

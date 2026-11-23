@@ -130,6 +130,27 @@ class EventRegistration(models.Model):
             )
         ]
 
+class EventAvailabilityWatch(models.Model):
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="event_availability_watches",
+    )
+    occurrence = models.ForeignKey(
+        EventOccurrence, on_delete=models.CASCADE, related_name="availability_watches",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.get_display_name()} obserwuje miejsca: {self.occurrence}"
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["user", "occurrence"],
+                name="unique_event_availability_watch",
+            ),
+        ]
+
+
 class EventCoOrganizer(models.Model):
     
     class InvitationStatus(models.TextChoices):

@@ -8,6 +8,7 @@ from django.db.models.functions import Coalesce
 
 from .models import Game, Genre, Platform, Review, GameFollow
 from apps.news.models import Article
+from apps.recommendations.services import get_similar_games
 from .forms import CreateReviewForm
 from .services.ranking import annotate_bayesian_ranking
 
@@ -139,6 +140,7 @@ class GameDetailView(DetailView):
         )
         
         context['avg_rating'] = self.object.average_rating()
+        context['similar_games'] = get_similar_games(self.object)
 
         context['latest_news'] = (
             Article.objects.filter(

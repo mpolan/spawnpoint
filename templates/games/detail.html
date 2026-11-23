@@ -37,6 +37,7 @@
     <nav class="detail-sections" aria-label="Sekcje gry">
       <a href="#game-ratings">Oceny</a>
       <a href="#game-info">O grze</a>
+      {% if similar_games %}<a href="#game-similar">Podobne gry</a>{% endif %}
       {% if latest_news %}<a href="#game-news">Aktualności</a>{% endif %}
       {% if game.expansions.all %}<a href="#game-expansions">Rozszerzenia</a>{% endif %}
       {% if game.dlcs.all %}<a href="#game-dlcs">DLC</a>{% endif %}
@@ -80,6 +81,36 @@
         </div>
       </div>
     </section>
+
+    {% if similar_games %}
+      <section class="section-block" aria-labelledby="game-similar">
+        <h2 class="section-title" id="game-similar">Podobne gry</h2>
+        <div class="game-grid">
+          {% for similar_game in similar_games %}
+            <article class="game-entry">
+              {% if similar_game.cover_image %}
+                <img class="game-cover" src="{{ similar_game.cover_image.url }}" alt="Okładka: {{ similar_game.title }}" loading="lazy" />
+              {% elif similar_game.igdb_cover_id %}
+                <img class="game-cover" src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ similar_game.igdb_cover_id }}.jpg" alt="Okładka: {{ similar_game.title }}" loading="lazy" />
+              {% else %}
+                <div class="game-cover" aria-hidden="true"></div>
+              {% endif %}
+              <div>
+                <h3 class="h6"><a href="{% url 'games:detail' similar_game.slug %}">{{ similar_game.title }}</a></h3>
+                {% if similar_game.release_date %}<p class="quiet small">Premiera: {{ similar_game.release_date|date:"d.m.Y" }}</p>{% endif %}
+                {% if similar_game.igdb_rating is not None %}<p class="game-score small"><strong>{{ similar_game.igdb_rating|floatformat:0 }}</strong>/100 <span class="quiet">IGDB</span></p>{% endif %}
+                {% if similar_game.description %}<p class="small">{{ similar_game.description|truncatewords:22 }}</p>{% endif %}
+                {% if similar_game.genres.all %}
+                  <ul class="tag-list" aria-label="Gatunki">
+                    {% for genre in similar_game.genres.all %}<li>{{ genre.name }}</li>{% endfor %}
+                  </ul>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
 
     {% if latest_news %}
       <section class="section-block" aria-labelledby="game-news">

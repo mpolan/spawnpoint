@@ -128,6 +128,7 @@
               <a class="nav-link account-name{% if request.resolver_match.url_name == 'me' or request.resolver_match.url_name == 'edit' %} active{% endif %}" {% if request.resolver_match.url_name == 'me' or request.resolver_match.url_name == 'edit' %}aria-current="location"{% endif %} href="{% url 'accounts:me' %}">{{ user.get_display_name }}</a>
               <a class="nav-link{% if request.resolver_match.url_name == 'friends_dashboard' %} active{% endif %}" {% if request.resolver_match.url_name == 'friends_dashboard' %}aria-current="page"{% endif %} href="{% url 'accounts:friends_dashboard' %}">Znajomi</a>
               <a class="nav-link{% if request.resolver_match.url_name == 'my-registrations' %} active{% endif %}" {% if request.resolver_match.url_name == 'my-registrations' %}aria-current="page"{% endif %} href="{% url 'events:my-registrations' %}">Moje zapisy</a>
+              <a class="nav-link{% if request.resolver_match.namespace == 'recommendations' %} active{% endif %}" {% if request.resolver_match.namespace == 'recommendations' %}aria-current="page"{% endif %} href="{% url 'recommendations:list' %}">Polecane dla Ciebie</a>
               <form action="{% url 'accounts:logout' %}" method="post" class="inline-form">
                 {% csrf_token %}
                 <button class="btn btn-sm btn-outline-light" type="submit">Wyloguj</button>

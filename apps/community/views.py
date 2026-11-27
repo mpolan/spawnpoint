@@ -265,6 +265,10 @@ class PostUpdateView(LoginRequiredMixin, UpdateView):
     template_name='community/create_post.html'
     form_class = CreatePostForm
 
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def get_media_formset(self):
         if not hasattr(self, "media_formset"):
             if self.request.method == "POST":
@@ -284,20 +288,21 @@ class PostUpdateView(LoginRequiredMixin, UpdateView):
         if not media_formset.is_valid():
             return self.form_invalid(form)
 
-        with transaction.atomic():
-            if form.instance.status == Post.StatusType.PUBLISHED and (
-                form.has_changed() or media_formset.has_changed()
-            ):
-                form.instance.edited_at = timezone.now()
-            response = super().form_valid(form)
+        if form.instance.status == Post.StatusType.PUBLISHED and (
+            form.has_changed() or media_formset.has_changed()
+        ):
+            form.instance.edited_at = timezone.now()
+        response = super().form_valid(form)
 
-            media_formset.instance = self.object
-            media_formset.save()
+        media_formset.instance = self.object
+        media_formset.save()
 
         return response  
     
     def get_queryset(self):
         queryset = super().get_queryset()
+        if self.request.method == "POST":
+            queryset = queryset.select_for_update(of=("self",))
         if not self.request.user.is_staff:
             queryset = queryset.filter(author=self.request.user)
         return queryset

@@ -14,6 +14,49 @@ from apps.notifications.services import create_notification
 from apps.notifications.models import Notification
 
 
+def notify_available_slots(occurrence, actor=None):
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=occurrence.event_id)
+        occurrence = EventOccurrence.objects.select_for_update().get(
+            pk=occurrence.pk, event=event,
+        )
+        if (
+            event.status != Event.StatusType.PUBLISHED
+            or occurrence.status != EventOccurrence.StatusType.SCHEDULED
+            or occurrence.starts_at <= timezone.now()
+        ):
+            return
+
+        available_slots = occurrence.available_slots
+        if available_slots is not None and available_slots <= 0:
+            return
+
+        watches = list(occurrence.availability_watches.select_related("user"))
+        registered_user_ids = set(occurrence.registrations.filter(
+            status=EventRegistration.StatusType.REGISTERED,
+        ).values_list("user_id", flat=True))
+        date = timezone.localtime(occurrence.starts_at).strftime("%d.%m.%Y %H:%M")
+        url = reverse("events:detail", kwargs={"slug": event.slug})
+        for watch in watches:
+            if watch.user_id in registered_user_ids:
+                continue
+            if actor is not None and watch.user_id == actor.pk:
+                continue
+            create_notification(
+                recipient=watch.user,
+                actor=actor,
+                notification_type=Notification.NotificationType.OCCURRENCE_SLOT_AVAILABLE,
+                message=(
+                    f"Są wolne miejsca na termin {date} wydarzenia: {event.title}. "
+                    "Możesz spróbować się zapisać. Miejsce nie jest zarezerwowane."
+                )[:250],
+                url=f"{url}#occurrence-{occurrence.pk}",
+            )
+
+        # Usuwamy również nieaktualne obserwacje osób już zapisanych i sprawcy.
+        occurrence.availability_watches.filter(pk__in=[watch.pk for watch in watches]).delete()
+
+
 def notify_occurrence_participants(occurrence, actor, notification_type, message):
     recipient_ids = occurrence.registrations.filter(
         status=EventRegistration.StatusType.REGISTERED,

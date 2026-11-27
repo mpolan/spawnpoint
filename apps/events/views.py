@@ -32,6 +32,7 @@ from .services import (
     cancel_event_coorganizer_request, remove_event_coorganizer, 
     set_event_coorganizer_role, notify_occurrence_participants,
     notify_event_cancelled, notify_coorganizer_edit, notify_event_followers,
+    notify_available_slots,
 )
 
 class EventListView(ListView):
@@ -354,8 +355,11 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
                 )
 
             else:
+                was_full = occurrence.is_full
                 registration.status = EventRegistration.StatusType.CANCELLED
                 registration.save(update_fields=['status', 'updated_at'])
+                if was_full and not occurrence.is_full:
+                    notify_available_slots(occurrence, actor=request.user)
                 messages.success(
                     request,
                     "Pomyślnie wypisano się z wydarzenia."
@@ -525,6 +529,7 @@ class CancelEventView(LoginRequiredMixin, View):
                 event.occurrences.filter(pk__in=occurrence_ids).update(
                     status=EventOccurrence.StatusType.CANCELLED,
                 )
+                EventAvailabilityWatch.objects.filter(occurrence_id__in=occurrence_ids).delete()
                 notify_event_cancelled(event, request.user, occurrence_ids)
                 notify_coorganizer_edit(event, request.user, "anulował wszystkie przyszłe terminy wydarzenia")
                 messages.success(request, "Anulowano wszystkie przyszłe terminy wydarzenia.")
@@ -853,14 +858,20 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
         # ModelForm zmienia instancję już podczas walidacji, przed form_valid().
         self.original_occurrence = {
             field: getattr(occurrence, field)
-            for field in ("starts_at", "ends_at", "mode", "location", "meeting_url")
+            for field in ("starts_at", "ends_at", "mode", "location", "meeting_url", "capacity")
         }
+        if self.request.method == "POST":
+            self.occurrence_was_full = occurrence.is_full
         return occurrence
 
     def form_valid(self, form):
         response = super().form_valid(form)
         occurrence = self.object
         original = self.original_occurrence
+        if original["capacity"] != occurrence.capacity and self.occurrence_was_full:
+            available_slots = occurrence.available_slots
+            if available_slots is None or available_slots > 0:
+                notify_available_slots(occurrence, actor=self.request.user)
         date = timezone.localtime(original["starts_at"]).strftime("%d.%m.%Y %H:%M")
         time_changed = any(
             original[field] != getattr(occurrence, field)
@@ -923,6 +934,7 @@ class CancelEventOccurrenceView(LoginRequiredMixin, View):
             ):
                 occurrence.status = EventOccurrence.StatusType.CANCELLED
                 occurrence.save(update_fields=["status"])
+                occurrence.availability_watches.all().delete()
                 date = timezone.localtime(occurrence.starts_at).strftime("%d.%m.%Y %H:%M")
                 notify_occurrence_participants(
                     occurrence, request.user,

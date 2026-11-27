@@ -15,6 +15,7 @@ class Notification(models.Model):
         OCCURRENCE_TIME_CHANGED = "OT", _("Zmiana daty lub godziny terminu")
         OCCURRENCE_LOCATION_CHANGED = "OL", _("Zmiana lokalizacji terminu")
         OCCURRENCE_CANCELLED = "OC", _("Anulowanie terminu")
+        OCCURRENCE_SLOT_AVAILABLE = "SA", _("Zwolnione miejsce na wydarzeniu")
         EVENT_UPDATED = "EU", _("Edycja wydarzenia przez współorganizatora")
         EVENT_REMINDER = "ER", _("Przypomnienie o wydarzeniu")
 

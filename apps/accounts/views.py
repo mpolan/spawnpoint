@@ -51,6 +51,13 @@ class UserDetailView(DetailView):
         context['is_owner'] = viewer.is_authenticated and viewer.pk == self.object.pk
         context["featured_posts"] = []
         if context["can_view_full_profile"]:
+            context["friends_count"] = FriendRequest.objects.filter(
+                Q(sender=self.object) | Q(receiver=self.object),
+                status=FriendRequest.InvitationStatus.ACCEPTED,
+            ).count()
+            context["followed_games_count"] = self.object.follows.count()
+            context["reviews_count"] = self.object.reviews.count()
+            context["posts_count"] = self.object.posts.filter(status=Post.StatusType.PUBLISHED).count()
             context["featured_posts"] = (
                 self.object.posts.filter(is_featured=True, status=Post.StatusType.PUBLISHED)
                 .select_related("game")

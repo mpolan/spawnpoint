@@ -8,6 +8,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Q
 
+from apps.community.models import Post
 from .services import FriendRequestError, send_friend_request, accept_friend_request, decline_friend_request, cancel_friend_request, remove_friend
 from .models import User, FriendRequest
 from .forms import RegisterForm, ProfileEditForm
@@ -48,6 +49,14 @@ class UserDetailView(DetailView):
         viewer = self.request.user
         context["can_view_full_profile"] = self.object.can_view_profile(viewer)
         context['is_owner'] = viewer.is_authenticated and viewer.pk == self.object.pk
+        context["featured_posts"] = []
+        if context["can_view_full_profile"]:
+            context["featured_posts"] = (
+                self.object.posts.filter(is_featured=True, status=Post.StatusType.PUBLISHED)
+                .select_related("game")
+                .prefetch_related("post_media")
+                .order_by("-created_at", "-pk")[:3]
+            )
 
         #friend requests
         context["friend_request"] = None
@@ -158,4 +167,3 @@ class FriendsDashboardView(LoginRequiredMixin, TemplateView):
         context["sent_requests"] = sent_requests
         
         return context
-    

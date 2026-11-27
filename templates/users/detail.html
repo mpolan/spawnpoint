@@ -42,6 +42,43 @@
         {% if profile_user.bio %}<p>{{ profile_user.bio|linebreaksbr }}</p>{% else %}<p class="quiet">Gracz nie dodał jeszcze opisu.</p>{% endif %}
         <p class="quiet mb-0">Dołączył: {{ profile_user.date_joined|date:"d.m.Y" }}</p>
       </section>
+      {% if featured_posts or is_owner %}
+        <section class="section-block" aria-labelledby="featured-posts-heading">
+          <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="section-title mb-0" id="featured-posts-heading">Wyróżnione posty</h2>
+            <span class="quiet" aria-label="Liczba wyróżnionych postów: {{ featured_posts|length }} z 3">{{ featured_posts|length }}/3</span>
+          </header>
+          {% if featured_posts %}
+            <div class="row g-3">
+              {% for post in featured_posts %}
+                <div class="col-12 col-lg-4">
+                  <article class="surface surface-body h-100">
+                    {% with media=post.post_media.all|first %}
+                      {% if media.image %}
+                        <div class="ratio ratio-16x9 mb-3">
+                          <img class="w-100 h-100 object-fit-cover rounded" src="{{ media.image.url }}" alt="{{ media.caption|default:post.title }}" loading="lazy" decoding="async" />
+                        </div>
+                      {% endif %}
+                    {% endwith %}
+                    <header>
+                      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="status-label">{{ post.get_post_type_display }}</span>
+                        {% if post.game %}<a class="small text-break" href="{% url 'games:detail' post.game.slug %}">{{ post.game.title }}</a>{% endif %}
+                      </div>
+                      <h3 class="h5 text-break"><a href="{% url 'community:detail' post.pk %}">{{ post.title }}</a></h3>
+                    </header>
+                    <p class="small text-break">{{ post.body|truncatechars:200|linebreaksbr }}</p>
+                    <a href="{% url 'community:detail' post.pk %}">Zobacz post<span class="visually-hidden">: {{ post.title }}</span></a>
+                  </article>
+                </div>
+              {% endfor %}
+            </div>
+          {% elif is_owner %}
+            <p class="quiet">Nie masz jeszcze wyróżnionych postów. Wybierz własny opublikowany post i kliknij „Wyróżnij na profilu”. Możesz wyróżnić maksymalnie 3 posty.</p>
+            <a class="btn btn-outline-light" href="{% url 'community:my-posts' %}">Moje posty</a>
+          {% endif %}
+        </section>
+      {% endif %}
     {% else %}
       <section class="section-block">
         {% if profile_user.profile_visibility == 'FR' %}

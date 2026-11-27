@@ -79,6 +79,12 @@
           <button class="btn btn-outline-light" type="submit">Cofnij publikację</button>
         </form>
       {% endif %}
+      {% if user.is_authenticated and post.author_id == user.pk and is_published %}
+        <form class="inline-form" action="{% url 'community:toggle-featured' post.pk %}" method="post">
+          {% csrf_token %}
+          <button class="btn {% if post.is_featured %}btn-outline-light{% else %}btn-accent{% endif %}" type="submit" aria-pressed="{{ post.is_featured|yesno:'true,false' }}">{% if post.is_featured %}Usuń wyróżnienie{% else %}Wyróżnij na profilu{% endif %}</button>
+        </form>
+      {% endif %}
       <a class="btn btn-outline-danger ms-sm-auto" href="{% url 'community:delete-post' post.pk %}">Usuń post</a>
     </nav>
   {% endif %}

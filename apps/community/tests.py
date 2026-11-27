@@ -1,6 +1,8 @@
 from io import StringIO
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import INFO, SUCCESS, get_messages
@@ -765,6 +767,24 @@ class SeedPostsTests(TestCase):
         self.seed()
         self.assertEqual(Tag.objects.filter(name__iexact="kooperacja").count(), 1)
         self.assertTrue(tag.posts.exists())
+
+    def test_rerun_refreshes_comment_dates_without_duplicates(self):
+        self.seed()
+        comment = Comment.objects.select_related("post").first()
+        post = comment.post
+        Post.objects.filter(pk=post.pk).update(edited_at=timezone.now())
+        Comment.objects.filter(pk=comment.pk).update(edited_at=timezone.now())
+        comment_ids = set(Comment.objects.values_list("pk", flat=True))
+        later = timezone.now() + timedelta(days=3)
+        with patch("apps.community.management.commands.seed_posts.timezone.now", return_value=later):
+            self.seed()
+        self.assertSetEqual(set(Comment.objects.values_list("pk", flat=True)), comment_ids)
+        comment.refresh_from_db()
+        post.refresh_from_db()
+        self.assertGreater(comment.created_at, post.created_at)
+        self.assertEqual(comment.updated_at, comment.created_at)
+        self.assertIsNone(comment.edited_at)
+        self.assertIsNone(post.edited_at)
 
     def test_missing_user_leaves_no_partial_data(self):
         get_user_model().objects.filter(username="michal").delete()

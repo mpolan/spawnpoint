@@ -11,6 +11,7 @@ from django.db import transaction
 
 from apps.events.models import Event
 from apps.games.models import Game
+from apps.community.models import Post, Tag
 
 
 class Command(BaseCommand):
@@ -21,7 +22,8 @@ class Command(BaseCommand):
             "--clear", action="store_true",
             help=(
                 "Delete ALL users (including admin), events, friendships, reviews, follows, "
-                "notifications, groups, sessions and admin logs, then recreate demo data. "
+                "notifications, community posts, comments, reactions, media records and tags, "
+                "groups, sessions and admin logs, then recreate demo data. "
                 "Preserve IGDB games (igdb_id set), their catalog metadata and relations. "
                 "Delete games without an IGDB ID. New demo passwords: demo123; admin: admin."
             ),
@@ -34,6 +36,10 @@ class Command(BaseCommand):
         if not settings.DEBUG:
             raise CommandError("seed_demo działa wyłącznie przy DEBUG=True.")
         if options["clear"]:
+            # SET_NULL would leave posts and comments orphaned after deleting users.
+            # Deleting posts also cascades to comments, reactions and media records.
+            Post.objects.all().delete()
+            Tag.objects.all().delete()
             # Events protect their organizers; remove them before deleting accounts.
             # User cascades clear friendships, reviews, follows and notifications.
             Event.objects.all().delete()

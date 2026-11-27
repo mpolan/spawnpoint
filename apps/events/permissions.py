@@ -53,6 +53,10 @@ def can_publish_event(user: User, event: Event) -> bool:
 def can_unpublish_event(user: User, event: Event) -> bool:
     return can_publish_event(user, event)
 
+def can_cancel_event(user: User, event: Event) -> bool:
+    return can_edit_event(user, event)
+
+
 def can_delete_event(user: User, event: Event) -> bool:
     role = get_event_role(user, event)
 

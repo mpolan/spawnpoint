@@ -32,6 +32,7 @@ class Event(models.Model):
     recurrence = models.CharField(choices=RecurrenceType.choices, default=RecurrenceType.NONE, max_length=2)
     recurrence_description = models.CharField(max_length=200, blank=True)
     status = models.CharField(choices=StatusType.choices, default=StatusType.DRAFT, max_length=2)
+    followers_notification_processed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -128,6 +129,27 @@ class EventRegistration(models.Model):
                 name="one_user_per_occurrence"
             )
         ]
+
+class EventAvailabilityWatch(models.Model):
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="event_availability_watches",
+    )
+    occurrence = models.ForeignKey(
+        EventOccurrence, on_delete=models.CASCADE, related_name="availability_watches",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user.get_display_name()} obserwuje miejsca: {self.occurrence}"
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["user", "occurrence"],
+                name="unique_event_availability_watch",
+            ),
+        ]
+
 
 class EventCoOrganizer(models.Model):
     

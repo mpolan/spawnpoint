@@ -1,12 +1,148 @@
 from django.utils import timezone
 from django.db import transaction
 
-from .models import Event, EventCoOrganizer
+from .models import Event, EventCoOrganizer, EventRegistration, EventOccurrence
 from .permissions import (
     can_invite_coorganizer, can_remove_coorganizer, can_assign_coorganizer_role,
     can_cancel_coorganizer_invitation,
 )
+from django.urls import reverse
+
 from apps.accounts.models import User
+from apps.games.models import GameFollow
+from apps.notifications.services import create_notification
+from apps.notifications.models import Notification
+
+
+def notify_available_slots(occurrence, actor=None):
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=occurrence.event_id)
+        occurrence = EventOccurrence.objects.select_for_update().get(
+            pk=occurrence.pk, event=event,
+        )
+        if (
+            event.status != Event.StatusType.PUBLISHED
+            or occurrence.status != EventOccurrence.StatusType.SCHEDULED
+            or occurrence.starts_at <= timezone.now()
+        ):
+            return
+
+        available_slots = occurrence.available_slots
+        if available_slots is not None and available_slots <= 0:
+            return
+
+        watches = list(occurrence.availability_watches.select_related("user"))
+        registered_user_ids = set(occurrence.registrations.filter(
+            status=EventRegistration.StatusType.REGISTERED,
+        ).values_list("user_id", flat=True))
+        date = timezone.localtime(occurrence.starts_at).strftime("%d.%m.%Y %H:%M")
+        url = reverse("events:detail", kwargs={"slug": event.slug})
+        for watch in watches:
+            if watch.user_id in registered_user_ids:
+                continue
+            if actor is not None and watch.user_id == actor.pk:
+                continue
+            create_notification(
+                recipient=watch.user,
+                actor=actor,
+                notification_type=Notification.NotificationType.OCCURRENCE_SLOT_AVAILABLE,
+                message=(
+                    f"Są wolne miejsca na termin {date} wydarzenia: {event.title}. "
+                    "Możesz spróbować się zapisać. Miejsce nie jest zarezerwowane."
+                )[:250],
+                url=f"{url}#occurrence-{occurrence.pk}",
+            )
+
+        # Usuwamy również nieaktualne obserwacje osób już zapisanych i sprawcy.
+        occurrence.availability_watches.filter(pk__in=[watch.pk for watch in watches]).delete()
+
+
+def notify_occurrence_participants(occurrence, actor, notification_type, message):
+    recipient_ids = occurrence.registrations.filter(
+        status=EventRegistration.StatusType.REGISTERED,
+    ).values_list("user_id", flat=True)
+    url = reverse("events:detail", kwargs={"slug": occurrence.event.slug})
+    recipients = User.objects.filter(pk__in=recipient_ids).exclude(pk=actor.pk)
+    for recipient in recipients:
+        create_notification(
+            recipient=recipient,
+            actor=actor,
+            notification_type=notification_type,
+            message=message[:250],
+            url=f"{url}#occurrence-{occurrence.pk}",
+        )
+
+
+def notify_event_cancelled(event, actor, occurrence_ids):
+    recipient_ids = EventRegistration.objects.filter(
+        occurrence__event=event,
+        occurrence_id__in=occurrence_ids,
+        status=EventRegistration.StatusType.REGISTERED,
+    ).values_list("user_id", flat=True)
+    recipients = User.objects.filter(pk__in=recipient_ids).exclude(pk=actor.pk)
+    for recipient in recipients:
+        create_notification(
+            recipient=recipient,
+            actor=actor,
+            notification_type=Notification.NotificationType.EVENT_CANCELLED,
+            message=f"Anulowano wszystkie przyszłe terminy wydarzenia: {event.title}."[:250],
+            url=reverse("events:detail", kwargs={"slug": event.slug}),
+        )
+
+
+def notify_coorganizer_edit(event, actor, action="edytował wydarzenie"):
+    if actor.pk == event.organizer_id:
+        return
+    coorganizer_ids = set(event.coorganizer_invitations.filter(
+        status=EventCoOrganizer.InvitationStatus.ACCEPTED,
+    ).values_list("receiver_id", flat=True))
+    if actor.pk not in coorganizer_ids:
+        return
+    recipients = User.objects.filter(
+        pk__in=coorganizer_ids | {event.organizer_id},
+    ).exclude(pk=actor.pk)
+    for recipient in recipients:
+        create_notification(
+            recipient=recipient,
+            actor=actor,
+            notification_type=Notification.NotificationType.EVENT_UPDATED,
+            message=f"{actor.get_display_name()[:80]} {action}: {event.title}."[:250],
+            url=reverse("events:detail", kwargs={"slug": event.slug}),
+        )
+
+
+def notify_event_followers(event, actor=None):
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event.pk)
+        if (
+            event.status != Event.StatusType.PUBLISHED
+            or event.followers_notification_processed_at is not None
+        ):
+            return
+
+        now = timezone.now()
+        if not event.occurrences.filter(
+            status=EventOccurrence.StatusType.SCHEDULED, starts_at__gt=now,
+        ).exists():
+            return
+
+        event.followers_notification_processed_at = now
+        event.save(update_fields=["followers_notification_processed_at"])
+        recipient_ids = GameFollow.objects.filter(
+            game__in=event.games.all(), created_at__lte=now,
+        ).values_list("user_id", flat=True)
+        recipients = User.objects.filter(pk__in=recipient_ids).exclude(pk=event.organizer_id)
+        if actor is not None:
+            recipients = recipients.exclude(pk=actor.pk)
+        for recipient in recipients:
+            create_notification(
+                recipient=recipient,
+                actor=actor,
+                notification_type=Notification.NotificationType.GAME_EVENT,
+                message=f"Opublikowano wydarzenie związane z obserwowaną grą: {event.title}.",
+                url=reverse("events:detail", kwargs={"slug": event.slug}),
+            )
+
 
 class EventCoOrganizerError(Exception):
     pass
@@ -46,11 +182,21 @@ def send_event_coorganizer_request(
 
         # New invitation
         if existing_request is None:
-            return EventCoOrganizer.objects.create(
+            invitation = EventCoOrganizer.objects.create(
                 event=event,
                 sender=sender,
                 receiver=receiver
             )
+
+            create_notification(
+                recipient=receiver,
+                actor=sender,
+                notification_type=Notification.NotificationType.COORGANIZER_REQUEST,
+                message=f"Otrzymałeś zaproszenie do współogranizowania wydarzenia: {event.title}",
+                url=reverse("events:coorganizer-dashboard"),
+            )
+
+            return invitation
 
         # Existing invitation
         status = existing_request.status
@@ -74,6 +220,13 @@ def send_event_coorganizer_request(
             existing_request.save(
                 update_fields=["status", "sender", "role", "updated_at"]
             )
+            create_notification(
+                recipient=receiver,
+                actor=sender,
+                notification_type=Notification.NotificationType.COORGANIZER_REQUEST,
+                message=f"Otrzymałeś zaproszenie do współogranizowania wydarzenia: {event.title}",
+                url=reverse("events:coorganizer-dashboard"),
+            )
             return existing_request
         
         raise EventCoOrganizerError("Unknown invitation status")
@@ -90,7 +243,23 @@ def accept_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrga
 
         if updated == 0:
             raise EventCoOrganizerError("Pending invitation not found or permission denied")
-        return EventCoOrganizer.objects.get(pk=inv_id)
+        
+        invitation = EventCoOrganizer.objects.select_related(
+            "sender", "event"
+        ).get(pk=inv_id)
+        
+        create_notification(
+            recipient=invitation.sender,
+            actor=receiver,
+            notification_type=Notification.NotificationType.COORGANIZER_ACCEPTED,
+            message=(
+                f"Użytkownik {receiver.get_display_name()} zaakceptował "
+                f"zaproszenie do współorganizowania wydarzenia: {invitation.event.title}."
+            ),
+            url=reverse("events:detail", kwargs={"slug": invitation.event.slug}),
+        )
+        
+        return invitation
     
 def decline_event_coorganizer_request(receiver: User, inv_id: int) -> EventCoOrganizer:
     with transaction.atomic():

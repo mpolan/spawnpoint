@@ -5,7 +5,8 @@
 {% endblock %}
 
 {% block content %}
-  <article class="surface surface-body">
+  <div class="post-detail">
+  <article class="reading-article">
     <header class="mb-4">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <span class="status-label">{{ post.get_post_type_display }}</span>
@@ -37,31 +38,21 @@
           {% endfor %}
         </ul>
       {% endif %}
-      <span class="small quiet" aria-label="Polubienia: {{ likes_count }}">👍 {{ likes_count }}</span>
-      <span class="small quiet" aria-label="Negatywne reakcje: {{ dislikes_count }}">👎 {{ dislikes_count }}</span>
     </header>
-    <div class="text-break">{{ post.body|linebreaks }}</div>
+    <div class="reading-body">{{ post.body|linebreaks }}</div>
     {% with media=post.post_media.all %}
       {% if media %}
         <div class="row g-3 mt-3" aria-label="Zdjęcia posta">
           {% for item in media %}
             {% if item.image %}
-              <div class="col-12 col-md-6">
+              <div class="col-12{% if media|length != 1 %} col-md-6{% endif %}">
                 <figure class="mb-0">
                   <a href="{{ item.image.url }}">
-                    <img class="img-fluid rounded w-100"
+                    <img class="post-media-image"
                       src="{{ item.image.url }}"
-                      alt="{% if item.caption %}
-                        {{ item.caption }}
-                      {% else %}
-                        
-                        
-                        
-                        Zdjęcie posta {{ forloop.counter }}
-                      {% endif %}"
+                      alt="{% if item.caption %}{{ item.caption }}{% else %}Zdjęcie posta {{ forloop.counter }}{% endif %}"
                       loading="lazy"
-                      decoding="async"
-                      style="max-height: 28rem; object-fit: contain;" />
+                      decoding="async" />
                   </a>
                   {% if item.caption %}
                     <figcaption class="small quiet text-break mt-2">{{ item.caption }}</figcaption>
@@ -92,55 +83,20 @@
     </nav>
   {% endif %}
   {% if is_published %}
-    <section id="reactions">
-      <form action="{% url 'community:react-post' post.pk %}" method="post">
+    <section class="reaction-bar" id="reactions" aria-label="Reakcje na post">
+      <form class="inline-form" action="{% url 'community:react-post' post.pk %}" method="post">
         {% csrf_token %}
-        <button type="submit"
-          name="reaction_type"
-          value="LI"
-          class="btn {% if user_reaction == 'LI' %}
-            
-            
-            
-          btn-success
-
-
-
-          {% else %}
-            
-            
-            
-          btn-outline-success
-
-
-
-          {% endif %}">
+        <button type="submit" name="reaction_type" value="LI" class="btn btn-outline-light"
+          aria-pressed="{% if user_reaction == 'LI' %}true{% else %}false{% endif %}"
+          aria-label="Polubienia: {{ likes_count }}">
           👍 {{ likes_count }}
         </button>
       </form>
-
-      <form action="{% url 'community:react-post' post.pk %}" method="post">
+      <form class="inline-form" action="{% url 'community:react-post' post.pk %}" method="post">
         {% csrf_token %}
-        <button type="submit"
-          name="reaction_type"
-          value="DI"
-          class="btn {% if user_reaction == 'DI' %}
-            
-            
-            
-          btn-danger
-
-
-
-          {% else %}
-            
-            
-            
-          btn-outline-danger
-
-
-
-          {% endif %}">
+        <button type="submit" name="reaction_type" value="DI" class="btn btn-outline-light"
+          aria-pressed="{% if user_reaction == 'DI' %}true{% else %}false{% endif %}"
+          aria-label="Negatywne reakcje: {{ dislikes_count }}">
           👎 {{ dislikes_count }}
         </button>
       </form>
@@ -148,9 +104,9 @@
   {% endif %}
   <section class="mt-4" aria-labelledby="comments-heading" id="comments">
     <h2 class="h4 mb-3" id="comments-heading">Komentarze</h2>
-    <div class="d-grid gap-3">
+    <div class="comment-list">
       {% for comment in comments %}
-        <article class="surface surface-body" id="comment-{{ comment.pk }}">
+        <article class="comment-entry" id="comment-{{ comment.pk }}">
           <header class="d-flex flex-wrap align-items-center gap-2 small mb-2">
             {% if comment.author %}
               <a class="fw-semibold text-break" href="{% url 'accounts:detail' comment.author.username %}">{{ comment.author.get_display_name }}</a>
@@ -165,8 +121,10 @@
           <div class="text-break">{{ comment.body|linebreaksbr }}</div>
           {% if user.is_authenticated %}
             {% if comment.author_id == user.pk or user.is_staff %}
-              <a href="{% url 'community:update-comment' comment.pk %}">Edytuj komentarz</a>
-              <a href="{% url 'community:delete-comment' comment.pk %}">Usuń komentarz</a>
+              <nav class="comment-actions" aria-label="Zarządzanie komentarzem">
+                <a href="{% url 'community:update-comment' comment.pk %}">Edytuj komentarz</a>
+                <a href="{% url 'community:delete-comment' comment.pk %}">Usuń komentarz</a>
+              </nav>
             {% endif %}
           {% endif %}
         </article>
@@ -190,4 +148,5 @@
     {% endif %}
   </section>
   <a class="d-inline-block mt-3" href="{% url 'community:list' %}">&laquo; Wróć do społeczności</a>
+  </div>
 {% endblock %}

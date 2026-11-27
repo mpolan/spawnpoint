@@ -86,7 +86,7 @@ class Command(BaseCommand):
                 self.style.SUCCESS(
                     f"[{index}/{N}] Successfully synchronized: "
                     f"{game.title} "
-                    f"(Local ID: {game.pk}, IGDB ID: {game.igdb_id})"
+                    f"(Local ID: {game.pk}, IGDB ID: {game.igdb_id}) (app_id: {game.steam_app_id})"
                 )
             )
 

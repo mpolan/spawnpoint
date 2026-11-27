@@ -29,10 +29,13 @@ urlpatterns = [
     path('<slug:slug>/', views.EventDetailView.as_view(), name='detail'),
     path('<slug:slug>/publish', views.PublishEventView.as_view(), name='publish'),
     path('<slug:slug>/unpublish', views.UnPublishEventView.as_view(), name='unpublish'),
+    path('<slug:slug>/cancel/', views.CancelEventView.as_view(), name='cancel-event'),
     path('<slug:slug>/occurrence/create/', views.CreateEventOccurrenceView.as_view(), name='create-event-occurrence'),
     path('occurrence/<int:pk>/update/', views.UpdateEventOccurrenceView.as_view(), name='update-event-occurrence'),
     path('occurrence/<int:pk>/cancel/', views.CancelEventOccurrenceView.as_view(), name='cancel-event-occurrence'),
     path('occurrence/<int:pk>/restore/', views.RestoreEventOccurrenceView.as_view(), name='restore-event-occurrence'),
+    path('occurrence/<int:pk>/watch-availability/', views.EventAvailabilityWatchView.as_view(), name='watch-availability'),
+    path('occurrence/<int:pk>/unwatch-availability/', views.EventAvailabilityUnwatchView.as_view(), name='unwatch-availability'),
     path('<int:pk>/register/', views.EventRegistrationView.as_view(), name='register'),
     path('<int:pk>/unregister/', views.EventRegistrationCancelView.as_view(), name='unregister'),
 

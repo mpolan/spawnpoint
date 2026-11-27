@@ -14,7 +14,8 @@ from django.http import Http404
 
 from apps.accounts.models import User
 from apps.games.models import Game
-from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer
+from apps.notifications.models import Notification
+from .models import Event, EventOccurrence, EventRegistration, EventCoOrganizer, EventAvailabilityWatch
 from .forms import ModeratorEventOccurrenceForm, CreateEventForm, EventDescriptionForm, EventOccurrenceForm
 from .permissions import (
     can_view_event, can_edit_event,
@@ -23,13 +24,15 @@ from .permissions import (
     can_assign_coorganizer_role,
     can_create_occurrence, can_edit_occurrence, can_fully_edit_occurrence,
     can_cancel_occurrence, can_restore_occurrence,
-    can_publish_event, can_unpublish_event
+    can_publish_event, can_unpublish_event, can_cancel_event
 )
 from .services import (
     EventCoOrganizerError, send_event_coorganizer_request, 
     accept_event_coorganizer_request, decline_event_coorganizer_request, 
     cancel_event_coorganizer_request, remove_event_coorganizer, 
-    set_event_coorganizer_role
+    set_event_coorganizer_role, notify_occurrence_participants,
+    notify_event_cancelled, notify_coorganizer_edit, notify_event_followers,
+    notify_available_slots,
 )
 
 class EventListView(ListView):
@@ -147,8 +150,16 @@ class EventDetailView(DetailView):
 
         context['can_publish_event'] = can_publish_event(self.request.user, self.object)
         context['can_unpublish_event'] = can_unpublish_event(self.request.user, self.object)
+        context['can_cancel_event'] = (
+            can_cancel_event(self.request.user, self.object)
+            and self.object.occurrences.filter(
+                status=EventOccurrence.StatusType.SCHEDULED,
+                starts_at__gt=timezone.now(),
+            ).exists()
+        )
 
         context['registered_occurrences_ids'] = set()
+        context['watched_occurrences_ids'] = set()
         if self.request.user.is_authenticated:
             context['registered_occurrences_ids'] = set(
                 EventRegistration.objects.filter(
@@ -157,8 +168,87 @@ class EventDetailView(DetailView):
                     status=EventRegistration.StatusType.REGISTERED
                 ).values_list('occurrence_id', flat=True)
             )
+            context['watched_occurrences_ids'] = set(
+                EventAvailabilityWatch.objects.filter(
+                    occurrence__event=self.object,
+                    user=self.request.user,
+                ).values_list("occurrence_id", flat=True)
+            )
 
         return context
+
+class EventAvailabilityWatchView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"), pk=kwargs["pk"],
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)), pk=event_id,
+            )
+            if event.status != Event.StatusType.PUBLISHED:
+                raise Http404()
+
+            occurrence = get_object_or_404(
+                EventOccurrence.objects.select_for_update(of=("self",)),
+                pk=kwargs["pk"], event_id=event.pk,
+            )
+            if (
+                occurrence.status != EventOccurrence.StatusType.SCHEDULED
+                or occurrence.starts_at <= timezone.now()
+            ):
+                raise Http404()
+
+            is_registered = EventRegistration.objects.filter(
+                occurrence=occurrence,
+                user=request.user,
+                status=EventRegistration.StatusType.REGISTERED,
+            ).exists()
+            if is_registered:
+                messages.info(request, "Jesteś już zapisany na ten termin.")
+            elif not occurrence.is_full:
+                messages.info(request, "Są wolne miejsca. Możesz zapisać się na ten termin.")
+            else:
+                watch, created = EventAvailabilityWatch.objects.get_or_create(
+                    user=request.user, occurrence=occurrence,
+                )
+                if created:
+                    messages.success(request, "Włączono obserwowanie wolnych miejsc.")
+                else:
+                    messages.info(request, "Już obserwujesz wolne miejsca na ten termin.")
+
+        return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + f"#occurrence-{occurrence.pk}")
+
+
+class EventAvailabilityUnwatchView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            event_id = get_object_or_404(
+                EventOccurrence.objects.only("event_id"), pk=kwargs["pk"],
+            ).event_id
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)), pk=event_id,
+            )
+            occurrence = get_object_or_404(
+                EventOccurrence.objects.select_for_update(of=("self",)),
+                pk=kwargs["pk"], event_id=event.pk,
+            )
+            watches = EventAvailabilityWatch.objects.filter(
+                user=request.user, occurrence=occurrence,
+            )
+            can_view = can_view_event(request.user, event)
+            if not can_view and not watches.exists():
+                raise Http404()
+            deleted, _ = watches.delete()
+            if deleted:
+                messages.success(request, "Wyłączono obserwowanie wolnych miejsc.")
+            else:
+                messages.info(request, "Nie obserwujesz wolnych miejsc na ten termin.")
+
+        if not can_view:
+            return redirect("events:list")
+        return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + f"#occurrence-{occurrence.pk}")
+
 
 class EventRegistrationView(LoginRequiredMixin, View):
 
@@ -211,6 +301,15 @@ class EventRegistrationView(LoginRequiredMixin, View):
                 )
                 messages.success(request, "Zapisano na wydarzenie.")
 
+            if EventRegistration.objects.filter(
+                occurrence=occurrence,
+                user=request.user,
+                status=EventRegistration.StatusType.REGISTERED,
+            ).exists():
+                EventAvailabilityWatch.objects.filter(
+                    user=request.user, occurrence=occurrence,
+                ).delete()
+
         return redirect(reverse_lazy("events:detail", kwargs={"slug": event_slug}) + f"#occurrence-{occurrence.pk}")
 
 class EventRegistrationCancelView(LoginRequiredMixin, View):
@@ -256,8 +355,11 @@ class EventRegistrationCancelView(LoginRequiredMixin, View):
                 )
 
             else:
+                was_full = occurrence.is_full
                 registration.status = EventRegistration.StatusType.CANCELLED
                 registration.save(update_fields=['status', 'updated_at'])
+                if was_full and not occurrence.is_full:
+                    notify_available_slots(occurrence, actor=request.user)
                 messages.success(
                     request,
                     "Pomyślnie wypisano się z wydarzenia."
@@ -296,6 +398,7 @@ class PublishEventView(LoginRequiredMixin, View):
 
             event.status = Event.StatusType.PUBLISHED
             event.save(update_fields=['status', 'updated_at'])
+            notify_event_followers(event, actor=request.user)
             messages.success(
                 request,
                 "Pomyślnie opublikowano wydarzenie."
@@ -380,7 +483,13 @@ class EventUpdateView(LoginRequiredMixin, UpdateView):
     model = Event
     template_name='events/event_update.html'
 
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            return super().post(request, *args, **kwargs)
+
     def get_object(self, queryset=None):
+        if self.request.method == "POST":
+            queryset = self.get_queryset().select_for_update(of=("self",))
         event = super().get_object(queryset)
         if can_edit_event_description(self.request.user, event):
             return event
@@ -391,9 +500,44 @@ class EventUpdateView(LoginRequiredMixin, UpdateView):
         if can_edit_event(self.request.user, self.object):
             return CreateEventForm
         return EventDescriptionForm
+
+    def form_valid(self, form):
+        changed = form.has_changed()
+        response = super().form_valid(form)
+        if changed:
+            notify_coorganizer_edit(self.object, self.request.user)
+        return response
     
     def get_success_url(self):
         return reverse_lazy("events:detail", kwargs={"slug": self.object.slug})
+
+class CancelEventView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            event = get_object_or_404(
+                Event.objects.select_for_update(of=("self",)),
+                slug=kwargs["slug"],
+            )
+            if not can_cancel_event(request.user, event):
+                raise Http404()
+
+            occurrence_ids = list(event.occurrences.filter(
+                status=EventOccurrence.StatusType.SCHEDULED,
+                starts_at__gt=timezone.now(),
+            ).values_list("pk", flat=True))
+            if occurrence_ids:
+                event.occurrences.filter(pk__in=occurrence_ids).update(
+                    status=EventOccurrence.StatusType.CANCELLED,
+                )
+                EventAvailabilityWatch.objects.filter(occurrence_id__in=occurrence_ids).delete()
+                notify_event_cancelled(event, request.user, occurrence_ids)
+                notify_coorganizer_edit(event, request.user, "anulował wszystkie przyszłe terminy wydarzenia")
+                messages.success(request, "Anulowano wszystkie przyszłe terminy wydarzenia.")
+            else:
+                messages.info(request, "Wydarzenie nie ma przyszłych zaplanowanych terminów do anulowania.")
+
+        return redirect(reverse_lazy("events:detail", kwargs={"slug": event.slug}) + "#event-occurrences")
+
 
 class EventDeleteView(LoginRequiredMixin, DeleteView):
     model = Event
@@ -663,8 +807,10 @@ class CreateEventOccurrenceView(LoginRequiredMixin, CreateView):
     def form_valid(self, form):
         form.instance.event = self.event
         form.instance.status = EventOccurrence.StatusType.SCHEDULED
-            
-        return super().form_valid(form)
+
+        response = super().form_valid(form)
+        notify_event_followers(self.event, actor=self.request.user)
+        return response
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -709,7 +855,53 @@ class UpdateEventOccurrenceView(LoginRequiredMixin, UpdateView):
         if not can_edit_occurrence(self.request.user, occurrence.event):
             raise Http404()
 
+        # ModelForm zmienia instancję już podczas walidacji, przed form_valid().
+        self.original_occurrence = {
+            field: getattr(occurrence, field)
+            for field in ("starts_at", "ends_at", "mode", "location", "meeting_url", "capacity")
+        }
+        if self.request.method == "POST":
+            self.occurrence_was_full = occurrence.is_full
         return occurrence
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        occurrence = self.object
+        original = self.original_occurrence
+        if original["capacity"] != occurrence.capacity and self.occurrence_was_full:
+            available_slots = occurrence.available_slots
+            if available_slots is None or available_slots > 0:
+                notify_available_slots(occurrence, actor=self.request.user)
+        date = timezone.localtime(original["starts_at"]).strftime("%d.%m.%Y %H:%M")
+        time_changed = any(
+            original[field] != getattr(occurrence, field)
+            for field in ("starts_at", "ends_at")
+        )
+        location_changed = any(
+            original[field] != getattr(occurrence, field)
+            for field in ("mode", "location", "meeting_url")
+        )
+        if time_changed:
+            start = timezone.localtime(occurrence.starts_at).strftime("%d.%m.%Y %H:%M")
+            end = timezone.localtime(occurrence.ends_at).strftime("%d.%m.%Y %H:%M")
+            message = f"Zmieniono termin wydarzenia {occurrence.event.title} ({date}). Nowy termin: {start} – {end}."
+            if location_changed:
+                message = f"Zmieniono datę i miejsce lub sposób udziału w wydarzeniu {occurrence.event.title}. Nowy termin: {start} – {end}. Sprawdź szczegóły."
+            notify_occurrence_participants(
+                occurrence, self.request.user,
+                Notification.NotificationType.OCCURRENCE_TIME_CHANGED,
+                message,
+            )
+        elif location_changed:
+            notify_occurrence_participants(
+                occurrence, self.request.user,
+                Notification.NotificationType.OCCURRENCE_LOCATION_CHANGED,
+                f"Zmieniono lokalizację, tryb lub link spotkania dla terminu {date} wydarzenia: {occurrence.event.title}. Sprawdź szczegóły terminu.",
+            )
+        if form.has_changed():
+            notify_coorganizer_edit(occurrence.event, self.request.user, "edytował termin wydarzenia")
+        notify_event_followers(occurrence.event, actor=self.request.user)
+        return response
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -736,9 +928,20 @@ class CancelEventOccurrenceView(LoginRequiredMixin, View):
             if not can_cancel_occurrence(self.request.user, occurrence.event):
                 raise Http404()
 
-            if occurrence.status != EventOccurrence.StatusType.CANCELLED:
+            if (
+                occurrence.status != EventOccurrence.StatusType.CANCELLED
+                and occurrence.starts_at > timezone.now()
+            ):
                 occurrence.status = EventOccurrence.StatusType.CANCELLED
                 occurrence.save(update_fields=["status"])
+                occurrence.availability_watches.all().delete()
+                date = timezone.localtime(occurrence.starts_at).strftime("%d.%m.%Y %H:%M")
+                notify_occurrence_participants(
+                    occurrence, request.user,
+                    Notification.NotificationType.OCCURRENCE_CANCELLED,
+                    f"Anulowano termin {date} wydarzenia: {event.title}.",
+                )
+                notify_coorganizer_edit(event, request.user, "anulował termin wydarzenia")
 
             return redirect(reverse_lazy("events:detail", kwargs={"slug": occurrence.event.slug}) + f"#occurrence-{occurrence.pk}")
 
@@ -764,6 +967,7 @@ class RestoreEventOccurrenceView(LoginRequiredMixin, View):
             if occurrence.status != EventOccurrence.StatusType.SCHEDULED:
                 occurrence.status = EventOccurrence.StatusType.SCHEDULED
                 occurrence.save(update_fields=["status"])
+                notify_event_followers(event, actor=request.user)
 
             return redirect(reverse_lazy("events:detail", kwargs={"slug": occurrence.event.slug}) + f"#occurrence-{occurrence.pk}")
 

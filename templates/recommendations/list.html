@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}Polecane gry{% endblock %}
+
+{% block content %}
+  <header class="page-heading">
+    <h1>Polecane gry</h1>
+    <p>Propozycje na podstawie Twoich obserwowanych i ocenionych gier.</p>
+  </header>
+
+  {% if recommended_games %}
+    <div class="game-grid">
+      {% for game in recommended_games %}
+        <article class="game-entry">
+          {% if game.cover_image %}
+            <img class="game-cover" src="{{ game.cover_image.url }}" alt="Okładka: {{ game.title }}" loading="lazy" />
+          {% elif game.igdb_cover_id %}
+            <img class="game-cover" src="https://images.igdb.com/igdb/image/upload/t_cover_big/{{ game.igdb_cover_id }}.jpg" alt="Okładka: {{ game.title }}" loading="lazy" />
+          {% else %}
+            <div class="game-cover" aria-hidden="true"></div>
+          {% endif %}
+          <div>
+            <h2><a href="{% url 'games:detail' game.slug %}">{{ game.title }}</a></h2>
+            {% if game.release_date %}<p class="quiet small">Premiera: {{ game.release_date|date:"d.m.Y" }}</p>{% endif %}
+            {% if game.igdb_rating is not None %}<p class="game-score small"><strong>{{ game.igdb_rating|floatformat:0 }}</strong>/100 <span class="quiet">IGDB</span></p>{% endif %}
+            {% if game.description %}<p class="small">{{ game.description|truncatewords:22 }}</p>{% endif %}
+            {% if game.developer %}<p class="small quiet mb-1">Studio: {{ game.developer }}</p>{% endif %}
+            {% if game.genres.all %}
+              <ul class="tag-list" aria-label="Gatunki">
+                {% for genre in game.genres.all %}<li>{{ genre.name }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <section class="surface surface-body">
+      <h2 class="h5">Brak rekomendacji</h2>
+      <p class="quiet">Obserwuj interesujące Cię gry i dodawaj oceny, aby otrzymać dopasowane propozycje.</p>
+      <a class="btn btn-accent" href="{% url 'games:list' %}">Przeglądaj gry</a>
+    </section>
+  {% endif %}
+{% endblock %}

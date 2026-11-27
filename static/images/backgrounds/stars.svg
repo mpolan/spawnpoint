@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="900" viewBox="0 0 1000 900" fill="none">
+  <defs>
+    <linearGradient id="trail" x1="0" y1="0" x2="-42" y2="65" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8aab8b" stop-opacity="0"/>
+      <stop offset="1" stop-color="#aec9a8" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+  <g fill="#a8bca3">
+    <circle cx="39" cy="76" r="1" opacity="0.3"/>
+    <circle cx="193" cy="38" r="1.2" opacity="0.18"/>
+    <circle cx="338" cy="134" r="0.8" opacity="0.3"/>
+    <circle cx="589" cy="57" r="1" opacity="0.2"/>
+    <circle cx="812" cy="108" r="1.3" opacity="0.3"/>
+    <circle cx="957" cy="27" r="0.8" opacity="0.22"/>
+    <circle cx="102" cy="279" r="0.8" opacity="0.22"/>
+    <circle cx="265" cy="343" r="1.1" opacity="0.25"/>
+    <circle cx="471" cy="238" r="0.8" opacity="0.18"/>
+    <circle cx="719" cy="321" r="1" opacity="0.3"/>
+    <circle cx="914" cy="254" r="0.8" opacity="0.2"/>
+    <circle cx="51" cy="493" r="1.2" opacity="0.28"/>
+    <circle cx="358" cy="532" r="0.8" opacity="0.2"/>
+    <circle cx="563" cy="463" r="1.2" opacity="0.24"/>
+    <circle cx="805" cy="568" r="0.8" opacity="0.2"/>
+    <circle cx="972" cy="471" r="1" opacity="0.26"/>
+    <circle cx="143" cy="721" r="0.8" opacity="0.24"/>
+    <circle cx="307" cy="817" r="1" opacity="0.3"/>
+    <circle cx="518" cy="709" r="0.8" opacity="0.18"/>
+    <circle cx="737" cy="858" r="1.2" opacity="0.26"/>
+    <circle cx="946" cy="771" r="0.8" opacity="0.2"/>
+  </g>
+  <g stroke="url(#trail)" stroke-width="2" stroke-linecap="round">
+    <path d="M0 0 -42 65" transform="translate(161 148)"/>
+    <path d="M0 0 -42 65" transform="translate(876 632)"/>
+    <path d="M0 0 -42 65" transform="translate(443 75) scale(.7)"/>
+    <path d="M0 0 -42 65" transform="translate(943 183) scale(.9)"/>
+    <path d="M0 0 -42 65" transform="translate(79 360) scale(.8)"/>
+    <path d="M0 0 -42 65" transform="translate(622 308) scale(1.1)"/>
+    <path d="M0 0 -42 65" transform="translate(323 525) scale(.65)"/>
+    <path d="M0 0 -42 65" transform="translate(740 493) scale(.8)"/>
+    <path d="M0 0 -42 65" transform="translate(190 752) scale(1.05)"/>
+    <path d="M0 0 -42 65" transform="translate(557 788) scale(.85)"/>
+  </g>
+</svg>

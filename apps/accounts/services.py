@@ -81,20 +81,29 @@ def send_friend_request(sender: User, receiver_username: str) -> FriendRequest:
         return friend_request
 
 def accept_friend_request(receiver: User, inv_id: int) -> FriendRequest:
-    try:
-        record = FriendRequest.objects.get(
-            pk=inv_id, receiver=receiver,
-            status=FriendRequest.InvitationStatus.PENDING
-        )
-        record.status = FriendRequest.InvitationStatus.ACCEPTED
-        record.save(update_fields=[
-            "status", 'updated_at'
-        ])
+    with transaction.atomic():
+        try:
+            record = FriendRequest.objects.select_for_update().order_byget(
+                pk=inv_id, receiver=receiver,
+                status=FriendRequest.InvitationStatus.PENDING
+            )
+            record.status = FriendRequest.InvitationStatus.ACCEPTED
+            record.save(update_fields=[
+                "status", 'updated_at'
+            ])
 
-        return record
+            create_notification(
+                recipient=record.sender, 
+                actor=receiver,
+                notification_type=Notification.NotificationType.FRIEND_ACCEPTED, 
+                message=f"Użytkownik {receiver.get_display_name()} zaakceptował Twoje zaproszenie do znajomych",
+                url=reverse("accounts:friends_dashboard")
+            )
 
-    except FriendRequest.DoesNotExist:
-        raise FriendRequestError("No pending invitation from this user")
+            return record
+
+        except FriendRequest.DoesNotExist:
+            raise FriendRequestError("No pending invitation from this user")
 
 def decline_friend_request(receiver: User, inv_id: int) -> FriendRequest:
     try:

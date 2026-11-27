@@ -12,10 +12,16 @@ class Notification(models.Model):
         COORGANIZER_ACCEPTED = "CA", _("Zaakceptowanie zaproszenia do współorganizowania wydarzenia")
 
         EVENT_CANCELLED = "EC", _("Anulowanie wydarzenia")
+        OCCURRENCE_TIME_CHANGED = "OT", _("Zmiana daty lub godziny terminu")
+        OCCURRENCE_LOCATION_CHANGED = "OL", _("Zmiana lokalizacji terminu")
+        OCCURRENCE_CANCELLED = "OC", _("Anulowanie terminu")
+        OCCURRENCE_SLOT_AVAILABLE = "SA", _("Zwolnione miejsce na wydarzeniu")
+        EVENT_UPDATED = "EU", _("Edycja wydarzenia przez współorganizatora")
         EVENT_REMINDER = "ER", _("Przypomnienie o wydarzeniu")
 
         PRICE_DROP = "PD", _("Spadek ceny gry")
         GAME_NEWS = "GN", _("Nowa aktualność o grze")
+        GAME_EVENT = "GE", _("Nowe wydarzenie obserwowanej gry")
 
     recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_notifications')
     actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='triggered_notifications')

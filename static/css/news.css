@@ -1,0 +1,30 @@
+.news-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  grid-template-areas: "results filters";
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.news-results {
+  grid-area: results;
+  min-width: 0;
+}
+
+.news-sidebar {
+  grid-area: filters;
+  min-width: 0;
+  position: sticky;
+  top: 1rem;
+}
+
+@media (max-width: 991.98px) {
+  .news-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "filters" "results";
+  }
+
+  .news-sidebar {
+    position: static;
+  }
+}

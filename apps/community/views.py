@@ -10,6 +10,7 @@ from django.http import HttpResponseBadRequest
 from django.utils import timezone
 
 from apps.games.models import Game
+from apps.accounts.models import User
 from .models import Post, Tag, Comment, PostReaction
 from .forms import CreatePostForm, CommentForm, PostMediaFormSet
 
@@ -360,7 +361,8 @@ class PostUnPublishView(LoginRequiredMixin, View):
             return redirect(reverse("community:detail", kwargs={"pk": self.kwargs["pk"]}) + "#post-management")
 
         post.status = Post.StatusType.DRAFT
-        post.save(update_fields=['status', 'updated_at'])
+        post.is_featured = False
+        post.save(update_fields=['status', 'is_featured', 'updated_at'])
         messages.success(
             request,
             "Publikacja została cofnięta. Post zapisano jako szkic."
@@ -496,3 +498,33 @@ class PostReactionView(LoginRequiredMixin, View):
         return redirect(
             reverse("community:detail", kwargs={"pk": post.pk}) + "#reactions"
         )
+
+#* =============== POST FEATURING ====================
+
+class ToggleFeaturedPostView(LoginRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            user = get_object_or_404(User.objects.select_for_update(), pk=request.user.pk)
+            post = get_object_or_404(
+                Post.objects.select_for_update(),
+                pk=self.kwargs['pk'], author=user,
+            )
+
+            if post.is_featured:
+                post.is_featured = False
+                post.save(update_fields=["is_featured"])
+                messages.success(request, "Usunięto wyróżnienie posta.")
+            elif post.status != Post.StatusType.PUBLISHED:
+                messages.error(request, "Możesz wyróżniać tylko opublikowane posty.")
+            else:
+                featured_count = Post.objects.filter(author=user, is_featured=True).count()
+                if featured_count >= 3:
+                    messages.error(request, "Możesz wyróżnić maksymalnie 3 posty.")
+                else:
+                    post.is_featured = True
+                    post.save(update_fields=["is_featured"])
+                    messages.success(request, "Wyróżniono post na profilu.")
+
+        return redirect(reverse("community:detail", kwargs={"pk": post.pk}) + "#post-management")

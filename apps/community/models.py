@@ -29,6 +29,10 @@ class Post(models.Model):
     post_type = models.CharField(choices=PostType.choices, max_length=2)
     status = models.CharField(choices=StatusType.choices, default=StatusType.DRAFT, max_length=2)
 
+    #? Profile feature
+    is_featured = models.BooleanField(default=False)
+
+
     edited_at = models.DateTimeField(
         null=True,
         blank=True,
@@ -40,6 +44,12 @@ class Post(models.Model):
     class Meta:
         ordering = ["-created_at", "-pk"]
         indexes = [models.Index(fields=["status", "-created_at"], name="community_post_status_date")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(is_featured=False) | models.Q(status="PU"),
+                name="community_featured_post_published",
+            ),
+        ]
 
     def __str__(self):
         return self.title

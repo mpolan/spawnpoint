@@ -11,6 +11,7 @@ urlpatterns = [
     path('<int:pk>/delete/', views.PostDeleteView.as_view(), name='delete-post'),
     path('<int:pk>/publish/', views.PostPublishView.as_view(), name='publish-post'),
     path('<int:pk>/unpublish/', views.PostUnPublishView.as_view(), name='unpublish-post'),
+    path('<int:pk>/feature/', views.ToggleFeaturedPostView.as_view(), name='toggle-featured'),
     #? === reactions ===
     path('<int:pk>/react/', views.PostReactionView.as_view(), name='react-post'),
     #? === comments ===
